@@ -195,6 +195,29 @@ def portfolio_payload(
     }
 
 
+def monte_carlo_paths(steps: int, requested: int) -> int:
+    """Return the number of paths to run for a given horizon.
+
+    Long horizons are expensive because every path walks the full period
+    count in Python. The path count is reduced so a request stays near two
+    seconds.
+
+    Args:
+        steps: Number of trading periods.
+        requested: Path count asked for by the caller.
+
+    Returns:
+        The path count to use, never above ``requested``.
+    """
+    if steps >= 5000:
+        return min(requested, 20)
+    if steps >= 2000:
+        return min(requested, 40)
+    if steps >= 1000:
+        return min(requested, 80)
+    return requested
+
+
 def portfolio_monte_carlo(
     sigma: float,
     steps: int,
@@ -220,7 +243,8 @@ def portfolio_monte_carlo(
         fee: Cost per unit of one-way turnover.
         regime: Drift convention.
         capital: Initial portfolio value.
-        paths: Number of independent paths.
+        paths: Number of independent paths. The count is reduced on long
+            horizons so a request stays responsive.
         seed: Base seed. Path ``i`` uses ``seed + i``.
 
     Returns:
@@ -228,7 +252,7 @@ def portfolio_monte_carlo(
     """
     base = market_config(sigma, steps, n_assets, correlation, weight, regime, seed)
     interval = int(every) if int(every) > 0 else base.n_steps + 1
-    count = int(paths)
+    count = monte_carlo_paths(base.n_steps, int(paths))
     rebalanced = np.empty((count, base.n_steps + 1))
     hold = np.empty((count, base.n_steps + 1))
     fees = 0.0

@@ -444,7 +444,9 @@ Invariants:
 Edge cases: `every = 0` becomes `steps + 1`, which never triggers a rebalance.
 `assets = 1` makes correlation irrelevant. `error = 0` means the wrong branch
 has probability zero and never occurs. A period shorter than two time steps is
-rejected by `RatchetConfig`.
+rejected by `RatchetConfig`. On horizons of 1000 days or more, the Monte Carlo
+path count is reduced to 80, 40, or 20, because each path runs a Python loop
+over the full horizon.
 
 The alternative is to port the models to JavaScript. That would be faster per
 slider move, but it would create a second source of truth and the browser
@@ -575,7 +577,7 @@ The full experiment runs in about two minutes on the machine used for this repor
 - The ratchet scan: six periods times 100 cycles times up to 1,000 steps, vectorized over 2,000 particles.
 - The portfolio cost scan: 25 cells times 50 seeds times 2,520 steps.
 
-The tests run in about 22 seconds. The slowest test is the piston convergence check. A UI portfolio request takes about 20 milliseconds, a Szilard batch about 12 milliseconds, and a ratchet trajectory about 90 milliseconds. The 200-path Monte Carlo request takes about one second.
+The tests run in about 22 seconds. The slowest test is the piston convergence check. A UI portfolio request takes about 20 milliseconds at the default horizon and 120 milliseconds at 10000 days. A Szilard batch takes about 12 milliseconds, and a ratchet trajectory plus its current run about 230 milliseconds. The Monte Carlo request takes about one second at 504 days and about two seconds at 10000 days with 20 paths.
 
 ## 12. Alternatives considered and rejected
 

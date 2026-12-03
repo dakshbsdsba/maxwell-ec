@@ -31,7 +31,7 @@ def test_index_serves_every_section():
         assert "Portfolio equity curve" in html
         assert "Szilard engine" in html
         assert "Flashing ratchet" in html
-        assert "The mathematics" in html
+        assert "The three ideas" in html
         assert "Experiment results" in html
     finally:
         server.shutdown()

@@ -76,7 +76,7 @@ def _portfolio_args(query: dict[str, str]) -> dict:
     """Build the keyword arguments shared by both portfolio endpoints."""
     return {
         "sigma": _number(query, "sigma", 0.4, 0.01, 3.0),
-        "steps": int(_number(query, "steps", 504, 10, 756)),
+        "steps": int(_number(query, "steps", 504, 10, 10000)),
         "n_assets": int(_number(query, "assets", 2, 1, 8)),
         "correlation": _number(query, "correlation", 0.0, -0.5, 0.95),
         "weight": _number(query, "weight", 0.5, 0.0, 1.0),

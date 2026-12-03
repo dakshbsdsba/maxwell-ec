@@ -72,7 +72,7 @@ Open <http://127.0.0.1:8765>. The server binds to loopback only by default. Use 
 
 The five sections:
 
-- **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 756 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws 200 paths and a 10th to 90th percentile band. The metric cards and the harvested edge panel follow the same payload.
+- **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 10000 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws up to 200 paths and a 10th to 90th percentile band, with fewer paths on long horizons so the request stays responsive. The metric cards and the harvested edge panel follow the same payload.
 - **Szilard engine.** A live cycle animation. The measurement error slider changes how often the demon is wrong, the temperature slider rescales every energy, and the speed slider changes the pace. The ledger accumulates gross work and erasure cost, and the expected values show the mutual information, the optimal expansion fraction, and the net work per cycle.
 - **Flashing ratchet.** Recorded trajectories for the asymmetric potential and the symmetric control, played back side by side. Sliders for asymmetry, barrier, period, duty cycle, temperature, and speed. The readout shows both currents and their ratio.
 - **The mathematics.** The six results the project rests on, with live values from the current sliders: the ideal cycle, the noisy demon, Jarzynski's equality, the rebalancing premium, the zero-arithmetic caveat, and the cost model.
@@ -98,7 +98,7 @@ The API is small and read only:
 .venv/bin/python -m flake8 .
 ```
 
-The suite has 74 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, the payload builders, and the HTTP API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
+The suite has 75 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, the payload builders, and the HTTP API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
 
 ## Repository layout
 

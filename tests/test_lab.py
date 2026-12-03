@@ -9,6 +9,7 @@ from maxwell_ec.constants import LN2
 from maxwell_ec.information import mutual_information_bits
 from maxwell_ec.lab import (
     market_config,
+    monte_carlo_paths,
     path_metrics,
     portfolio_monte_carlo,
     portfolio_payload,
@@ -34,6 +35,13 @@ def test_all_cash_portfolio_is_flat():
     series = payload["series"]["rebalanced"]
     assert max(series) == min(series) == 1000.0
     assert payload["metrics"]["fees"] == 0.0
+
+
+def test_monte_carlo_path_count_shrinks_with_horizon():
+    assert monte_carlo_paths(504, 200) == 200
+    assert monte_carlo_paths(1000, 200) == 80
+    assert monte_carlo_paths(2000, 200) == 40
+    assert monte_carlo_paths(10000, 500) == 20
 
 
 def test_path_metrics_match_a_doubling():

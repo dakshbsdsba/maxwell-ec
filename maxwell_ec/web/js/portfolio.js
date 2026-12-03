@@ -167,6 +167,14 @@ const PortfolioLab = (() => {
   function paint(data, elapsed) {
     const market = data.market;
     els.status.textContent = `Done in ${elapsed} ms`;
+    if (state.mode === "mc" && state.mc) {
+      els.mode.textContent = `Monte Carlo · ${state.mc.paths}`;
+      els.chartSub.textContent =
+        `Median and 10th to 90th percentile across ${state.mc.paths} paths computed in Python.`;
+    } else if (state.mode === "single" && market.steps > 2000) {
+      els.chartSub.textContent =
+        "One path over a long horizon. Use Monte Carlo for the median across paths.";
+    }
     els.sigmaHint.textContent =
       `Daily move ±${(market.up * 100).toFixed(2)}%, up probability ${(market.probability * 100).toFixed(1)}%.`;
     els.chartFootLeft.textContent =
@@ -209,10 +217,23 @@ const PortfolioLab = (() => {
     const bottom = 30;
     const plotW = width - left - right;
     const plotH = height - top - bottom;
-    const values = [...series.rebalanced, ...series.hold, ...series.cash];
-    if (series.p10) values.push(...series.p10, ...series.p90);
-    let min = Math.min(...values);
-    let max = Math.max(...values);
+    let min = Infinity;
+    let max = -Infinity;
+    const scan = (values) => {
+      for (let index = 0; index < values.length; index += 1) {
+        const value = values[index];
+        if (value < min) min = value;
+        if (value > max) max = value;
+      }
+    };
+    scan(series.rebalanced);
+    scan(series.hold);
+    scan(series.cash);
+    if (series.p10) {
+      scan(series.p10);
+      scan(series.p90);
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return;
     if (!(min > 0)) {
       min = Math.max(1, max * 0.01);
     }
@@ -226,6 +247,17 @@ const PortfolioLab = (() => {
     const count = series.rebalanced.length;
     const xPos = (index) => left + (index / Math.max(1, count - 1)) * plotW;
     const yPos = (value) => top + ((yMax - transform(value)) / (yMax - yMin)) * plotH;
+    const stride = Math.max(1, Math.ceil(count / 1600));
+    const sampled = (values) => {
+      const points = [];
+      for (let index = 0; index < values.length; index += stride) {
+        points.push([index, values[index]]);
+      }
+      if (points.length === 0 || points[points.length - 1][0] !== values.length - 1) {
+        points.push([values.length - 1, values[values.length - 1]]);
+      }
+      return points;
+    };
 
     ctx.font = "10px ui-monospace, monospace";
     ctx.lineWidth = 1;
@@ -250,15 +282,17 @@ const PortfolioLab = (() => {
     }
 
     if (series.p10 && series.p90) {
+      const high = sampled(series.p90);
+      const low = sampled(series.p10);
       ctx.beginPath();
-      series.p90.forEach((value, index) => {
+      high.forEach(([index, value], position) => {
         const x = xPos(index);
         const y = yPos(value);
-        if (index === 0) ctx.moveTo(x, y);
+        if (position === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      for (let index = series.p10.length - 1; index >= 0; index -= 1) {
-        ctx.lineTo(xPos(index), yPos(series.p10[index]));
+      for (let position = low.length - 1; position >= 0; position -= 1) {
+        ctx.lineTo(xPos(low[position][0]), yPos(low[position][1]));
       }
       ctx.closePath();
       ctx.fillStyle = "rgba(52, 211, 153, 0.09)";
@@ -273,19 +307,19 @@ const PortfolioLab = (() => {
       ctx.lineWidth = lineWidth;
       ctx.setLineDash(dash);
       ctx.beginPath();
-      points.forEach((value, index) => {
+      points.forEach(([index, value], position) => {
         const x = xPos(index);
         const y = yPos(value);
-        if (index === 0) ctx.moveTo(x, y);
+        if (position === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
       ctx.restore();
     };
 
-    line(series.cash, UI.colors.slate, 1.2, [4, 4]);
-    line(series.hold, UI.colors.rose, 1.9);
-    line(series.rebalanced, UI.colors.emerald, 2.4);
+    line(sampled(series.cash), UI.colors.slate, 1.2, [4, 4]);
+    line(sampled(series.hold), UI.colors.rose, 1.9);
+    line(sampled(series.rebalanced), UI.colors.emerald, 2.4);
 
     if (state.hover !== null) drawHover(ctx, series, xPos, yPos, left, top, plotH, count);
     else els.chartTip.hidden = true;
