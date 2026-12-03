@@ -236,7 +236,7 @@ $$
 W_\text{soft} = \ln\frac{2+0.1253}{1+0.1253} = \ln(1.8889) = 0.6359.
 $$
 
-The hard-wall work is $\ln 2 = 0.6931$. The correction is $0.0572$. The measured soft-wall work is $0.6372 \pm 0.0023$, which is $0.0013$ above the exact soft-wall value, or about half a standard error. The corrected hard-wall estimate is $0.6945 \pm 0.0023$, which is $0.0014$ above the exact value, again about half a standard error. The agreement is good.
+The hard-wall work is $\ln 2 = 0.6931$. The correction is $0.0573$. The measured soft-wall work is $0.6372 \pm 0.0023$, which is $0.0013$ above the exact soft-wall value, or about half a standard error. The corrected hard-wall estimate is $0.6945 \pm 0.0023$, which is $0.0014$ above the exact value, again about half a standard error. The agreement is good.
 
 The correction is large enough that it cannot be ignored. A raw measurement of 0.637 would look like an 8 percent failure if it were compared directly with $kT\ln 2$. The soft-wall free energy explains the difference exactly. The hard-wall limit is recovered by adding the correction, not by pretending the wall is hard.
 
