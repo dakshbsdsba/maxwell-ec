@@ -9,8 +9,8 @@ The package has four layers:
   its excess growth.
 * ``experiments``, the ``figures_*`` modules, and ``cli`` turn the models
   into reproducible results and plots.
-* ``progress`` adds terminal progress bars and ETAs. ``ui_service`` and
-  ``webapp`` serve the local slider interface.
+* ``progress`` adds terminal progress bars and ETAs. ``webapp`` serves
+  the single-page Shannon's Demon simulator.
 """
 
 __version__ = "0.1.0"

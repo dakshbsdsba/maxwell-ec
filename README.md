@@ -8,7 +8,7 @@ The project has three parts:
 2. **The Szilard engine.** An analytic treatment of the one-particle engine and a Langevin simulation of the piston. The simulation reproduces the exact soft-wall free energy and recovers $kT\ln 2$ in the hard-wall limit.
 3. **Volatility harvesting.** An exact discrete-time inequality, a continuous-time Ito decomposition, a two-asset round trip, a Monte Carlo market with zero log drift, a zero-arithmetic-drift control, and a transaction-cost scan.
 
-The full write-up is in [REPORT.md](REPORT.md). The mechanical explanation of the code is in [DESIGN.md](DESIGN.md).
+The blog-style write-up is in [REPORT.md](REPORT.md). The full technical version, with the stage-by-stage entropy tables and the detailed derivations, is in [docs/REPORT_TECHNICAL.md](docs/REPORT_TECHNICAL.md). The mechanical explanation of the code is in [DESIGN.md](DESIGN.md).
 
 ## Headline results
 
@@ -62,7 +62,7 @@ The bar redraws in place on a terminal and prints quarterly lines when the outpu
 
 ## Local UI
 
-The repo also ships a small local web app for exploring the models with sliders. It has no build step and no extra dependencies.
+The repo ships a single-page Shannon's Demon simulator with a live portfolio equity curve. It has no build step and no extra dependencies.
 
 ```bash
 .venv/bin/python -m maxwell_ec ui
@@ -70,14 +70,16 @@ The repo also ships a small local web app for exploring the models with sliders.
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only by default. Use `--host` and `--port` to change that.
 
-The UI has four tabs:
+The page has one screen:
 
-- **Portfolio:** volatility, correlation, cost per turnover, rebalance interval, horizon, and Monte Carlo paths.
-- **Round trip:** gain, loss, cost, and the initial weight. The exact two-asset example.
-- **Szilard:** cycles, wall stiffness, temperature, and steps per cycle. Shows the work histogram and the soft-wall correction.
-- **Ratchet:** flashing period, barrier, asymmetry, particles, cycles, and temperature. Shows the asymmetric current against the symmetric control.
+- Presets for the classic coin flip, crypto volatility, and leveraged equity.
+- Sliders for the up move, down move, win probability, target risky allocation, rebalancing frequency, and fee/slippage.
+- A main chart comparing the rebalanced portfolio, the 100% risky asset, and cash.
+- A Monte Carlo button that shows the median and the 10th to 90th percentile band across 500 paths.
+- Metric cards for final value, total return, geometric growth per step, drawdown, fees, and trades.
+- A small math panel showing the arithmetic rate, the asset geometric rate, and the rebalanced geometric rate.
 
-Every run calls the same model code as the CLI, returns metrics plus a canvas chart, and never writes files. The API validates every parameter before running. The server is a single standard-library `ThreadingHTTPServer`, so there is no Flask or Node build in the loop.
+The simulator runs entirely in the browser. The Python side serves the static page with a standard-library `ThreadingHTTPServer`, so there is no Flask or Node build in the loop. The physics experiments stay in the CLI: `szilard` and `ratchet`.
 
 ## Tests and checks
 
@@ -87,7 +89,7 @@ Every run calls the same model code as the CLI, returns metrics plus a canvas ch
 .venv/bin/python -m flake8 .
 ```
 
-The suite has 65 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, and the web API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
+The suite has 58 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, and the static UI server. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
 
 ## Repository layout
 
@@ -103,9 +105,8 @@ maxwell_ec/
   analytics.py       variance, excess growth, and transaction costs
   experiments.py     experiment orchestration
   progress.py        terminal progress bars and ETAs
-  ui_service.py      parameter validation and UI run dispatch
-  webapp.py          local HTTP server for the UI
-  web/               HTML, CSS, and canvas JavaScript
+  webapp.py          local static server for the UI
+  web/               single-page simulator (HTML, CSS, canvas JS)
   figure_style.py    shared Matplotlib style
   figures_szilard.py
   figures_ratchet.py
@@ -119,12 +120,12 @@ tests/
   test_portfolio.py
   test_analytics.py
   test_progress.py
-  test_ui_service.py
   test_webapp.py
 results/
   fig_*.png          generated figures
   summary.json       generated numerical summary
-REPORT.md            full write-up
+REPORT.md            blog-style write-up
+docs/REPORT_TECHNICAL.md  full technical version
 DESIGN.md            mechanical explanation of the code
 ```
 
@@ -168,7 +169,7 @@ The result is in `results/summary.json` under `szilard.main`.
 
 ## References
 
-The main references are listed in [REPORT.md](REPORT.md). The assigned readings used for context were Volker Ziemann's *Physics and Finance* and Jan W. Dash's *Quantitative Finance and Risk Management*.
+The main references are listed in [docs/REPORT_TECHNICAL.md](docs/REPORT_TECHNICAL.md). The assigned readings used for context were Volker Ziemann's *Physics and Finance* and Jan W. Dash's *Quantitative Finance and Risk Management*.
 
 ## License and use
 
