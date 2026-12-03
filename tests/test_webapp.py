@@ -32,7 +32,6 @@ def test_index_serves_every_section():
         assert "Szilard engine" in html
         assert "Flashing ratchet" in html
         assert "Maxwell's demon" in html
-        assert "Experiment results" in html
     finally:
         server.shutdown()
         server.server_close()
@@ -124,18 +123,6 @@ def test_ratchet_endpoint_returns_frames():
         assert len(data["frames"]["asymmetric"]) > 1
         assert len(data["frames"]["asymmetric"][0]) == 20
         assert "asymmetric" in data["current"]
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=2)
-
-
-def test_summary_endpoint_reads_results():
-    server, thread = _start_server()
-    port = server.server_address[1]
-    try:
-        data = json.loads(_get(port, "/api/summary"))
-        assert set(data) == {"szilard", "ratchet", "portfolio"}
     finally:
         server.shutdown()
         server.server_close()

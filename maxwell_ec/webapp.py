@@ -24,14 +24,10 @@ from .lab import (
 )
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
-RESULTS_ROOT = Path(__file__).resolve().parent.parent / "results"
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
-    ".json": "application/json; charset=utf-8",
-    ".png": "image/png",
-    ".svg": "image/svg+xml",
 }
 
 
@@ -104,9 +100,6 @@ class Handler(BaseHTTPRequestHandler):
             elif path.startswith("/static/"):
                 prefix = len("/static/")
                 self._send_file(WEB_ROOT / path[prefix:])
-            elif path.startswith("/results/"):
-                prefix = len("/results/")
-                self._send_file(RESULTS_ROOT / path[prefix:])
             elif path.startswith("/api/"):
                 self._send_api(path, parse_qs(urlparse(self.path).query))
             else:
@@ -163,8 +156,6 @@ class Handler(BaseHTTPRequestHandler):
                     seed=int(_number(flat, "seed", 1, 0, 1_000_000)),
                 )
             )
-        elif path == "/api/summary":
-            self._send_file(RESULTS_ROOT / "summary.json")
         else:
             self._send_error(404, "unknown endpoint")
 
@@ -179,10 +170,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send_file(self, path: Path) -> None:
-        """Write a file if it resolves inside one of the allowed roots."""
+        """Write a file if it resolves inside the web directory."""
         resolved = path.resolve()
-        allowed = (WEB_ROOT.resolve(), RESULTS_ROOT.resolve())
-        if not any(resolved.is_relative_to(root) for root in allowed):
+        if not resolved.is_relative_to(WEB_ROOT.resolve()):
             self._send_error(404, "not found")
             return
         if not resolved.is_file():

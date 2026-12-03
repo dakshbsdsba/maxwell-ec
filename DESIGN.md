@@ -462,13 +462,11 @@ A `ThreadingHTTPServer` with a read-only JSON API and static files.
 |---|---|
 | `/` | `web/index.html` |
 | `/static/<path>` | A file under `web/` |
-| `/results/<name>` | A PNG or JSON under `results/` |
 | `/api/portfolio` | One path from `portfolio_payload` |
 | `/api/portfolio/mc` | Percentile bands from `portfolio_monte_carlo` |
 | `/api/szilard` | A cycle batch from `szilard_payload` |
 | `/api/ratchet` | A recorded trajectory from `ratchet_payload` |
 | `/api/demon` | A recorded gas run from `demon_payload` |
-| `/api/summary` | `results/summary.json` |
 
 Every query parameter has a default, a type, and an inclusive range. A
 non-numeric or out-of-range value returns 400 with the parameter name. An
@@ -478,13 +476,12 @@ returns 500.
 Invariants:
 
 1. No request writes to disk.
-2. A file path must resolve inside `web/` or `results/`, otherwise 404.
+2. A file path must resolve inside `web/`, otherwise 404.
 3. Responses are JSON or a known static content type.
 4. Two browser tabs do not share mutable server state.
 
-Edge cases: `/static/../webapp.py` returns 404. A missing figure returns 404
-and the page removes the empty figure. A missing `summary.json` produces a
-404 that the results panel reports as a badge.
+Edge cases: `/static/../webapp.py` returns 404. A missing static file
+returns 404.
 
 The alternative is Flask. The standard library server is enough for a
 single-user local page and adds no dependency.
@@ -521,7 +518,6 @@ script.
 | `web/js/szilard.js` | Cycle animation and ledger |
 | `web/js/ratchet.js` | Trajectory playback and current readout |
 | `web/js/demon.js` | Gas playback, temperature readout, door controls |
-| `web/js/results.js` | Summary tables, figures, and commands |
 | `web/js/app.js` | Section navigation and startup |
 
 There is no build step, no framework, and no CDN. Each file is a plain
@@ -553,8 +549,7 @@ Invariants:
    in the status bar.
 
 Edge cases: `weight = 0` is all cash. `weight = 1` is all risky. `every = 0`
-is buy and hold. A missing figure is removed from the grid. A slow ratchet
-request shows `computing` in the badge.
+is buy and hold. A slow ratchet request shows `computing` in the badge.
 
 ### 9.5 `binomial.py` and `demon.py`
 
@@ -613,7 +608,7 @@ zero is not allowed. A threshold at the median splits the gas in half.
 | `tests/test_lab.py` | Cash weights, correlation clamping, an all-cash path, path metrics, series length, zero-arithmetic sign, percentile order, Szilard information bound, ratchet wrapping, strict JSON |
 | `tests/test_binomial.py` | Deterministic up and down paths, the closed-form half-weight portfolio, cost drag, marginal moves under correlation, payload labels |
 | `tests/test_demon.py` | A positive temperature gap, equilibrium with the demon off, seed reproducibility, frame shape |
-| `tests/test_webapp.py` | Every page section, static assets, the four API endpoints, the summary file, a 400 on a bad parameter, and a 404 |
+| `tests/test_webapp.py` | Every page section, static assets, the API endpoints, a 400 on a bad parameter, and a 404 |
 
 Every test is named after the behavior it checks. A failure points to a broken invariant, not to an implementation detail.
 

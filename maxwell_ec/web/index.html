@@ -20,7 +20,6 @@
       <a href="#demon" class="sectionnav__link">Demon</a>
       <a href="#szilard" class="sectionnav__link">Szilard</a>
       <a href="#ratchet" class="sectionnav__link">Ratchet</a>
-      <a href="#results" class="sectionnav__link">Results</a>
     </nav>
     <div class="topbar__actions">
       <button class="btn btn--primary" id="run" type="button">Run</button>
@@ -523,42 +522,6 @@
       </section>
     </section>
 
-    <!-- ============================ RESULTS ============================ -->
-    <section class="section" id="results">
-      <div class="section__head">
-        <div>
-          <span class="eyebrow">05 / Experiment results</span>
-          <h2>The Python runs behind the page</h2>
-          <p>
-            These are the recorded outputs of the command line experiments, read live from
-            <span class="mono">results/summary.json</span>. The figures below are the same PNGs the
-            report uses.
-          </p>
-        </div>
-        <div class="section__badge" id="results-badge">loading</div>
-      </div>
-
-      <div class="results">
-        <section class="card results__table">
-          <div class="card__head"><h3>Szilard engine</h3><span>units of kT</span></div>
-          <div class="rtable" id="rtable-szilard"></div>
-        </section>
-        <section class="card results__table">
-          <div class="card__head"><h3>Flashing ratchet</h3><span>current per unit time</span></div>
-          <div class="rtable" id="rtable-ratchet"></div>
-        </section>
-        <section class="card results__table">
-          <div class="card__head"><h3>Portfolio</h3><span>log growth</span></div>
-          <div class="rtable" id="rtable-portfolio"></div>
-        </section>
-        <section class="card results__table">
-          <div class="card__head"><h3>Reproduce it</h3><span>terminal</span></div>
-          <div class="cmdlist" id="cmdlist"></div>
-        </section>
-      </div>
-
-      <div class="figures" id="figures"></div>
-    </section>
   </main>
 
   <footer class="footer">
@@ -571,7 +534,6 @@
   <script src="/static/js/demon.js"></script>
   <script src="/static/js/szilard.js"></script>
   <script src="/static/js/ratchet.js"></script>
-  <script src="/static/js/results.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

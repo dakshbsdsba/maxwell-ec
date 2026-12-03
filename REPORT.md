@@ -68,8 +68,8 @@ python3 -m venv .venv
 .venv/bin/python -m maxwell_ec ui
 ```
 
-`all` runs the three experiments, writes the figures, and stores the numbers in `results/summary.json`. `ui` starts the browser lab with five sections. The portfolio lab has sliders for volatility, correlation, costs, horizon, and allocation. The demon, Szilard, and ratchet sections run recorded or live cycles from the same Python modules. The full derivations are in `docs/REPORT_TECHNICAL.md`.
+`all` runs the three experiments, writes the figures, and stores the numbers in `results/summary.json`. `ui` starts the browser lab with four sections. The portfolio lab has sliders for volatility, correlation, costs, horizon, and allocation. The demon, Szilard, and ratchet sections run recorded or live cycles from the same Python modules. The full derivations are in `docs/REPORT_TECHNICAL.md`.
 
-Repository: <https://github.com/dakshbsdsba/maxwell-ec>. 87 tests. Black and flake8 clean. `DESIGN.md` covers inputs, outputs, invariants, edge cases, and design choices.
+Repository: <https://github.com/dakshbsdsba/maxwell-ec>. 86 tests. Black and flake8 clean. `DESIGN.md` covers inputs, outputs, invariants, edge cases, and design choices.
 
 The demon is not a loophole. The ratchet is not a perpetual motion machine. The portfolio is not a money pump. They all convert fluctuations into something useful, and they all send a bill.

@@ -27,6 +27,5 @@ document.addEventListener("DOMContentLoaded", () => {
   DemonLab.init();
   SzilardLab.init();
   RatchetLab.init();
-  ResultsPanel.init();
   setupSectionNav();
 });
