@@ -32,12 +32,14 @@ portfolio, analytics
             |               +--> figures_portfolio
             |               +--> figures_growth
    |
-   +--> webapp --> web/
+   +--> webapp --> lab --> portfolio, analytics, szilard, ratchet
+   |         |
+   |         +--> web/
    |
    +--> cli --> experiments, webapp
 ```
 
-No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `progress` has no local dependencies. `experiments` is the only module that knows about all three experiments and it imports `progress`. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `webapp` serves the static `web/` assets with a standard-library HTTP server. The simulator itself runs in the browser. `cli` parses arguments and calls `experiments` or `webapp`.
+No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `progress` has no local dependencies. `experiments` is the only module that knows about all three experiments and it imports `progress`. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `lab` turns the model outputs into JSON-ready payloads. `webapp` serves those payloads and the static `web/` assets with a standard-library HTTP server. The browser draws the payloads and never runs a model of its own. `cli` parses arguments and calls `experiments` or `webapp`.
 
 ## 2. `constants.py`
 
@@ -404,32 +406,86 @@ The figure code is split by experiment. `figures_szilard.py` has the two Szilard
 
 The figures do not recompute the physics. They read the arrays and scalars from the result objects. The one exception is `figures_portfolio._plot_median_paths`, which simulates 200 median paths because the median path is a property of the ensemble, not of a single `MarketResult`. That simulation uses the same `MarketConfig` and the same `simulate_paths` function, so it is consistent with the main experiment.
 
-## 9. `webapp.py`, `cli.py`, and the web assets
+## 9. `lab.py`, `webapp.py`, `cli.py`, and the web assets
 
-### 9.1 `webapp.py`
+### 9.1 `lab.py`
 
-A `ThreadingHTTPServer` that serves the single-page simulator and its assets.
+`lab.py` is the bridge between the browser and the models. It takes plain
+scalars, calls the same modules the CLI uses, and returns JSON-ready
+dictionaries. It contains no physics and no finance of its own.
 
-| Route | Method | Response |
+| Function | Inputs | Output |
 |---|---|---|
-| `/` | GET | `web/index.html` |
-| `/static/<name>` | GET | A CSS or JS file from `web/` |
-| anything else | GET | A plain-text 404 |
+| `market_config` | sigma, steps, assets, correlation, weight, regime, seed | A `MarketConfig` with one cash asset |
+| `path_metrics` | value path, `dt` | Final value, total return, log growth, volatility, drawdown |
+| `portfolio_payload` | the portfolio controls | Series, metrics, theory values, market echo |
+| `portfolio_monte_carlo` | the portfolio controls and a path count | Percentile bands, terminal values, median metrics |
+| `szilard_payload` | error rate, `kT`, cycles, seed | Per-cycle records and analytic summary |
+| `ratchet_payload` | asymmetry, barrier, period, duty, `kT`, particles, cycles, seed | Recorded frames, currents from a longer run, potential samples |
 
-The server has no API and accepts no request bodies. It never writes to disk. Static paths are resolved under `web/` and rejected if they escape it. The server binds to `127.0.0.1` by default. `log_message` is silent so normal UI use does not fill the terminal.
+The cash asset is the important trick. A partial risky allocation is
+represented as a market with `n + 1` assets, where the last asset has zero
+volatility and a constant price of one. The existing portfolio code then
+handles cash without a special case, and the weights still sum to one.
+
+Invariants:
+
+1. The rebalanced path comes from `analytics.simulate_with_costs`.
+2. The buy-and-hold path comes from `portfolio.buy_and_hold_portfolio` on the
+   same price array, so the two lines differ only by the trading rule.
+3. Every Szilard cycle comes from `szilard.run_cycle`.
+4. Every ratchet frame comes from `ratchet.record_trajectory`, and the two
+   currents come from `ratchet.simulate_ratchet` over a longer ensemble.
+5. Every payload is strict JSON. `allow_nan=False` is used at the HTTP layer,
+   so an infinity would fail loudly instead of becoming `null`.
+6. The functions do not clamp. Range checks belong to the HTTP layer, so a bad
+   request fails with a 400 instead of quietly running a different experiment.
+
+Edge cases: `every = 0` becomes `steps + 1`, which never triggers a rebalance.
+`assets = 1` makes correlation irrelevant. `error = 0` means the wrong branch
+has probability zero and never occurs. A period shorter than two time steps is
+rejected by `RatchetConfig`.
+
+The alternative is to port the models to JavaScript. That would be faster per
+slider move, but it would create a second source of truth and the browser
+numbers could drift from the report. A local request costs 10 to 100
+milliseconds and keeps one implementation.
+
+### 9.2 `webapp.py`
+
+A `ThreadingHTTPServer` with a read-only JSON API and static files.
+
+| Route | Response |
+|---|---|
+| `/` | `web/index.html` |
+| `/static/<path>` | A file under `web/` |
+| `/results/<name>` | A PNG or JSON under `results/` |
+| `/api/portfolio` | One path from `portfolio_payload` |
+| `/api/portfolio/mc` | Percentile bands from `portfolio_monte_carlo` |
+| `/api/szilard` | A cycle batch from `szilard_payload` |
+| `/api/ratchet` | A recorded trajectory from `ratchet_payload` |
+| `/api/summary` | `results/summary.json` |
+
+Every query parameter has a default, a type, and an inclusive range. A
+non-numeric or out-of-range value returns 400 with the parameter name. An
+unknown endpoint returns 404. An unexpected exception prints a traceback and
+returns 500.
 
 Invariants:
 
 1. No request writes to disk.
-2. A path outside `web/` returns 404, not file contents.
-3. A served file has a CSS, JS, or HTML content type.
-4. An unknown path returns 404.
+2. A file path must resolve inside `web/` or `results/`, otherwise 404.
+3. Responses are JSON or a known static content type.
+4. Two browser tabs do not share mutable server state.
 
-Edge cases: `GET /static/../webapp.py` returns 404. A missing CSS file returns 404. The server does not implement POST. The simulator has no server-side state, so two browser tabs do not interfere.
+Edge cases: `/static/../webapp.py` returns 404. A missing figure returns 404
+and the page removes the empty figure. A missing `summary.json` produces a
+404 that the results panel reports as a badge.
 
-The alternative is Flask. The standard library server is enough for a single-user local page and adds no dependency. The heavy work is in the browser, so the Python side is a file server.
+The alternative is Flask. The standard library server is enough for a
+single-user local page and adds no dependency.
 
-### 9.2 `cli.py`
+### 9.3 `cli.py`
 
 Inputs:
 
@@ -446,41 +502,55 @@ Outputs:
 - Writes figures and, for `all`, `summary.json`.
 - For `ui`, starts the local server and blocks until interrupted.
 
-The CLI does not catch experiment exceptions. A bad configuration or a missing dependency surfaces as a traceback, which is the right behavior for a research script.
+The CLI does not catch experiment exceptions. A bad configuration or a missing
+dependency surfaces as a traceback, which is the right behavior for a research
+script.
 
-### 9.3 Web assets
+### 9.4 Web assets
 
-`web/index.html` is the page shell, `web/style.css` holds the visual system, and `web/app.js` runs the simulator. There is no build step, no framework, and no CDN.
-
-The simulator state is one object:
-
-| Field | Meaning |
+| File | Job |
 |---|---|
-| `capital` | Initial portfolio value |
-| `steps` | Number of binomial periods |
-| `up` | Up move as a fraction, for example `1.0` for +100% |
-| `down` | Down move as a fraction, for example `0.5` for -50% |
-| `prob` | Probability of an up move |
-| `weight` | Target risky-asset allocation |
-| `frequency` | Rebalance every N steps, or `0` for never |
-| `fee` | Fee per dollar traded |
+| `web/index.html` | The five-section page shell |
+| `web/style.css` | The visual system and responsive layout |
+| `web/js/util.js` | Formatting, clamping, canvas setup, JSON fetch |
+| `web/js/portfolio.js` | Portfolio controls, chart, metrics, edge panel |
+| `web/js/szilard.js` | Cycle animation and ledger |
+| `web/js/ratchet.js` | Trajectory playback and current readout |
+| `web/js/math.js` | Live values in the formula cards |
+| `web/js/results.js` | Summary tables, figures, and commands |
+| `web/js/app.js` | Section navigation and startup |
 
-For each step the risky asset is multiplied by `1 + up` or `1 - down`, the cash sleeve stays flat, and the portfolio is rebalanced to the target weight when the frequency says so. The fee is charged on the absolute dollar amount traded. The page draws three series on a canvas: the rebalanced portfolio, the 100% risky asset, and cash.
+There is no build step, no framework, and no CDN. Each file is a plain
+script with one responsibility. The browser is a renderer. The data flow is
+one way: controls produce a query string, `lab.py` runs the model, the JSON
+response is drawn. JavaScript never integrates a Langevin equation, never
+prices a portfolio, and never computes a work bound.
 
-The Monte Carlo button runs 500 paths, computes the median and the 10th and 90th percentiles at every step, and draws the median with a shaded band. The metric cards show final value, total return, geometric growth per step, maximum drawdown, step volatility, fees, and trade count.
+The portfolio section turns the volatility slider into a binomial step with
+`u = exp(sigma sqrt(dt)) - 1` and `d = 1 - exp(-sigma sqrt(dt))`. The regime
+toggle sets the up probability to `0.5` for zero log drift or `d / (u + d)`
+for zero arithmetic drift. Both choices are made in `lab.py`, not in the page.
+
+The Szilard section animates the geometry of each cycle from the measured
+side, the actual side, and the optimal expansion fraction. The work and
+erasure values are the ones returned by `run_cycle`.
+
+The ratchet section plays back recorded positions. The potential curve is
+sampled in Python and sent with the frames.
 
 Invariants:
 
-1. All inputs are clamped to their valid ranges.
-2. Every series starts at the initial capital and has `steps + 1` points.
-3. The cash series is constant.
-4. A fee is only charged when the trade notional is positive.
-5. `p10 <= median <= p90` at every step.
-6. The chart redraws when the scale toggle changes or the window resizes.
+1. Every displayed number comes from the payload. JavaScript only formats it
+   or turns it into a bar width.
+2. A chart series has one point per period.
+3. `p10 <= p50 <= p90` at every step.
+4. The canvases redraw on resize.
+5. A failed request leaves the previous data on screen and reports the error
+   in the status bar.
 
-Edge cases: `weight = 0` is all cash. `weight = 1` is all risky. `frequency = 0` is buy and hold. A 90 percent down move never makes the asset negative. `steps` is clamped to `10-1000`, so the canvas stays responsive.
-
-The alternative is a Python simulation endpoint. That would make every slider change a network round trip and duplicate the model across Python and JavaScript. The client-side model is small, instant, and keeps the Python side to a static server. The physics experiments remain in the CLI.
+Edge cases: `weight = 0` is all cash. `weight = 1` is all risky. `every = 0`
+is buy and hold. A missing figure is removed from the grid. A slow ratchet
+request shows `computing` in the badge.
 
 ## 10. Tests as specification
 
@@ -492,7 +562,8 @@ The alternative is a Python simulation endpoint. That would make every slider ch
 | `tests/test_portfolio.py` | Round-trip example, manual rebalancing, buy-and-hold identity, configuration validation, zero-log and zero-arithmetic behavior |
 | `tests/test_analytics.py` | Variance identities, excess growth nonnegativity, zero-premium cases, turnover, cost drag |
 | `tests/test_progress.py` | Duration formatting, bar length, clamping, progress updates, close behavior |
-| `tests/test_webapp.py` | Index route, static assets, and 404 for a missing path |
+| `tests/test_lab.py` | Cash weights, correlation clamping, an all-cash path, path metrics, series length, zero-arithmetic sign, percentile order, Szilard information bound, ratchet wrapping, strict JSON |
+| `tests/test_webapp.py` | Every page section, static assets, the four API endpoints, the summary file, a 400 on a bad parameter, and a 404 |
 
 Every test is named after the behavior it checks. A failure points to a broken invariant, not to an implementation detail.
 
@@ -504,7 +575,7 @@ The full experiment runs in about two minutes on the machine used for this repor
 - The ratchet scan: six periods times 100 cycles times up to 1,000 steps, vectorized over 2,000 particles.
 - The portfolio cost scan: 25 cells times 50 seeds times 2,520 steps.
 
-The tests run in about 20 seconds. The slowest test is the piston convergence check. The UI is client-side: a single path is instant, and 500 Monte Carlo paths complete in well under a second.
+The tests run in about 22 seconds. The slowest test is the piston convergence check. A UI portfolio request takes about 20 milliseconds, a Szilard batch about 12 milliseconds, and a ratchet trajectory about 90 milliseconds. The 200-path Monte Carlo request takes about one second.
 
 ## 12. Alternatives considered and rejected
 

@@ -3,198 +3,565 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shannon's Demon · Volatility Harvesting Lab</title>
+  <title>Maxwell's Demon · Volatility Harvesting Lab</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="brand__mark">M/S</div>
-      <div>
-        <h1>Shannon's Demon</h1>
-        <p>Volatility harvesting laboratory</p>
-      </div>
-    </div>
+    <a class="brand" href="#portfolio">
+      <span class="brand__mark">M/S</span>
+      <span class="brand__text">
+        <strong>Maxwell's Demon</strong>
+        <small>Information engines and volatility harvesting</small>
+      </span>
+    </a>
+    <nav class="sectionnav" aria-label="Sections">
+      <a href="#portfolio" class="sectionnav__link is-active">Portfolio</a>
+      <a href="#szilard" class="sectionnav__link">Szilard</a>
+      <a href="#ratchet" class="sectionnav__link">Ratchet</a>
+      <a href="#math" class="sectionnav__link">Math</a>
+      <a href="#results" class="sectionnav__link">Results</a>
+    </nav>
     <div class="topbar__actions">
-      <button class="btn btn--primary" id="run" type="button">Run simulation</button>
-      <button class="btn" id="monte-carlo" type="button">Monte Carlo · 500</button>
+      <button class="btn btn--primary" id="run" type="button">Run</button>
+      <button class="btn" id="monte-carlo" type="button">Monte Carlo</button>
       <button class="btn btn--ghost" id="reset" type="button">Reset</button>
     </div>
   </header>
 
-  <main class="layout">
-    <aside class="sidebar">
-      <section class="card">
-        <div class="card__head">
-          <h2>Presets</h2>
-          <span>Quick load</span>
+  <main>
+    <!-- ============================ PORTFOLIO ============================ -->
+    <section class="section" id="portfolio">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">01 / Portfolio lab</span>
+          <h2>Harvest the disagreement</h2>
+          <p>
+            Two assets, the same volatility, no average return. Rebalance between them and the
+            portfolio still compounds. Move the sliders and watch where the growth comes from.
+          </p>
         </div>
-        <div class="presets">
-          <button class="preset is-active" data-preset="classic" type="button">
-            <span class="preset__name">Classic coin flip</span>
-            <span class="preset__detail">+100% / −50% · 50%</span>
-          </button>
-          <button class="preset" data-preset="crypto" type="button">
-            <span class="preset__name">Crypto volatility</span>
-            <span class="preset__detail">+40% / −25% · 50%</span>
-          </button>
-          <button class="preset" data-preset="leveraged" type="button">
-            <span class="preset__name">Leveraged equity</span>
-            <span class="preset__detail">+20% / −15% · 50%</span>
-          </button>
+        <div class="section__badge" id="vol-badge">σ 40% annual</div>
+      </div>
+
+      <div class="lab">
+        <aside class="controls">
+          <div class="control-block">
+            <div class="control-block__head">
+              <span>Market</span>
+              <span class="mono" id="regime-note">zero log drift</span>
+            </div>
+            <div class="segmented" id="regime" role="group" aria-label="Drift regime">
+              <button class="segmented__btn is-active" data-regime="zero_log" type="button">Zero log</button>
+              <button class="segmented__btn" data-regime="zero_arithmetic" type="button">Zero arithmetic</button>
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Volatility <em>annualized</em></span>
+                <output id="sigma-value">40%</output>
+              </div>
+              <input id="sigma" type="range" min="5" max="150" step="1" value="40">
+              <p class="hint" id="sigma-hint">Daily move ±2.5%, up probability 50%.</p>
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Horizon</span>
+                <output id="steps-value">504 days</output>
+              </div>
+              <input id="steps" type="range" min="21" max="756" step="21" value="504">
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span>Assets</span>
+                <input id="assets" type="number" value="2" min="1" max="8" step="1">
+              </label>
+              <label class="field">
+                <span>Capital</span>
+                <input id="capital" type="number" value="10000" min="100" max="10000000" step="1000">
+              </label>
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Correlation</span>
+                <output id="corr-value">0.00</output>
+              </div>
+              <input id="correlation" type="range" min="-50" max="95" step="5" value="0">
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-block__head">
+              <span>Portfolio</span>
+              <span class="mono">target weights</span>
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Risky allocation</span>
+                <output id="weight-value">50%</output>
+              </div>
+              <input id="weight" type="range" min="0" max="100" step="5" value="50">
+            </div>
+
+            <label class="field">
+              <span>Rebalance every</span>
+              <select id="frequency">
+                <option value="1">Day</option>
+                <option value="5">Week</option>
+                <option value="21" selected>Month</option>
+                <option value="63">Quarter</option>
+                <option value="252">Year</option>
+                <option value="0">Never</option>
+              </select>
+            </label>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Fee / slippage <em>per trade</em></span>
+                <output id="fee-value">0.00%</output>
+              </div>
+              <input id="fee" type="range" min="0" max="2" step="0.05" value="0">
+            </div>
+            <p class="hint">Charged on the dollar notional traded at each rebalance.</p>
+          </div>
+
+          <div class="control-block control-block--quiet">
+            <div class="control-block__head">
+              <span>Presets</span>
+              <span class="mono">load a story</span>
+            </div>
+            <div class="presets">
+              <button class="preset" data-preset="classic" type="button">
+                <span class="preset__name">Classic 50/50</span>
+                <span class="preset__detail">σ 40% · ρ 0</span>
+              </button>
+              <button class="preset" data-preset="crypto" type="button">
+                <span class="preset__name">Crypto basket</span>
+                <span class="preset__detail">σ 90% · ρ 0.6</span>
+              </button>
+              <button class="preset" data-preset="leveraged" type="button">
+                <span class="preset__name">Leveraged equity</span>
+                <span class="preset__detail">σ 20% · ρ 0.8</span>
+              </button>
+              <button class="preset" data-preset="single" type="button">
+                <span class="preset__name">Single asset</span>
+                <span class="preset__detail">σ 40% · ρ 0</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="stage">
+          <div class="statusbar">
+            <div class="statusbar__left">
+              <span class="mode" id="mode">Single path</span>
+              <span id="status">Ready</span>
+            </div>
+            <div class="statusbar__right">
+              <div class="scale" role="group" aria-label="Chart scale">
+                <button class="scale__btn is-active" id="log" type="button">Log</button>
+                <button class="scale__btn" id="linear" type="button">Linear</button>
+              </div>
+            </div>
+          </div>
+
+          <section class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h3>Portfolio equity curve</h3>
+                <p id="chart-sub">Rebalanced basket against the same basket left alone, and cash.</p>
+              </div>
+              <div class="legend">
+                <span><i class="dot dot--emerald"></i>Rebalanced</span>
+                <span><i class="dot dot--rose"></i>Buy &amp; hold</span>
+                <span><i class="dot dot--slate"></i>Cash</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart"></canvas>
+              <div class="chart-tip" id="chart-tip" hidden></div>
+            </div>
+            <div class="chart-foot">
+              <span id="chart-foot-left">1 asset · 50% risky · monthly</span>
+              <span id="chart-foot-right">drag across the chart to inspect a day</span>
+            </div>
+          </section>
+
+          <section class="metrics" id="metrics"></section>
+
+          <section class="card edge-card">
+            <div class="edge-card__main">
+              <span class="eyebrow">Harvested edge</span>
+              <strong id="edge-value">+$0</strong>
+              <p id="edge-copy">The gap between the rebalanced portfolio and the basket left alone.</p>
+            </div>
+            <div class="edge-card__bars">
+              <div class="bar-row">
+                <span>Rebalanced</span>
+                <div class="bar"><i id="bar-rebal"></i></div>
+                <b id="bar-rebal-value">0</b>
+              </div>
+              <div class="bar-row">
+                <span>Buy &amp; hold</span>
+                <div class="bar"><i class="bar__fill--rose" id="bar-hold"></i></div>
+                <b id="bar-hold-value">0</b>
+              </div>
+              <div class="bar-row">
+                <span>Cash</span>
+                <div class="bar"><i class="bar__fill--slate" id="bar-cash"></i></div>
+                <b id="bar-cash-value">0</b>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ SZILARD ============================ -->
+    <section class="section" id="szilard">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">02 / Szilard engine</span>
+          <h2>One particle, one bit, one chance to cheat the second law</h2>
+          <p>
+            The demon measures which half of the box holds the particle, slides a partition behind
+            it, and lets the gas expand. The expansion pays <span class="mono">kT ln 2</span>. Erasing
+            the memory costs the same amount. The books balance.
+          </p>
+        </div>
+        <div class="section__badge">live cycle</div>
+      </div>
+
+      <div class="physics">
+        <section class="card physics__stage">
+          <div class="physics__head">
+            <div>
+              <h3>The box</h3>
+              <p id="szilard-phase">Waiting for the first measurement.</p>
+            </div>
+            <div class="physics__controls">
+              <button class="btn btn--primary" id="szilard-run" type="button">Pause</button>
+              <button class="btn btn--ghost" id="szilard-reset" type="button">Reset ledger</button>
+            </div>
+          </div>
+          <canvas id="szilard-canvas"></canvas>
+          <div class="physics__legend">
+            <span><i class="dot dot--emerald"></i>Particle</span>
+            <span><i class="dot dot--amber"></i>Demon measurement</span>
+            <span><i class="dot dot--slate"></i>Partition</span>
+          </div>
+        </section>
+
+        <aside class="physics__side">
+          <section class="card">
+            <div class="card__head"><h3>Controls</h3><span>live</span></div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Measurement error</span>
+                <output id="err-value">0%</output>
+              </div>
+              <input id="error-rate" type="range" min="0" max="50" step="1" value="0">
+            </div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Temperature <em>kT</em></span>
+                <output id="kt-value">1.00</output>
+              </div>
+              <input id="kt" type="range" min="20" max="300" step="5" value="100">
+            </div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Cycle speed</span>
+                <output id="speed-value">1.0×</output>
+              </div>
+              <input id="szilard-speed" type="range" min="25" max="300" step="25" value="100">
+            </div>
+            <p class="hint">
+              The piston stops at the fraction that maximises expected work. Every cycle below is
+              produced by <span class="mono">szilard.run_cycle</span>.
+            </p>
+          </section>
+
+          <section class="card">
+            <div class="card__head"><h3>Ledger</h3><span id="szilard-cycles">0 cycles</span></div>
+            <div class="ledger">
+              <div class="ledger__row"><span>Gross work</span><strong id="ledger-gross">0.000</strong></div>
+              <div class="ledger__row"><span>Erasure cost</span><strong id="ledger-erase">0.000</strong></div>
+              <div class="ledger__row ledger__row--accent"><span>Net work</span><strong id="ledger-net">0.000</strong></div>
+              <div class="ledger__row"><span>Running average</span><strong id="ledger-avg">0.000</strong></div>
+            </div>
+            <div class="split-bar" aria-hidden="true">
+              <i class="split-bar__gross" id="split-gross"></i>
+              <i class="split-bar__erase" id="split-erase"></i>
+            </div>
+            <div class="split-legend">
+              <span><i class="dot dot--emerald"></i>Work in</span>
+              <span><i class="dot dot--rose"></i>Erased</span>
+            </div>
+          </section>
+
+          <section class="card card--formula">
+            <div class="card__head"><h3>Expected values</h3><span>per cycle</span></div>
+            <div class="math">
+              <div class="math__row"><span>Mutual information</span><strong id="sz-info">1.000 bit</strong></div>
+              <div class="math__row"><span>Optimal expansion</span><strong id="sz-x">100%</strong></div>
+              <div class="math__row"><span>Expected gross</span><strong id="sz-gross">0.693 kT</strong></div>
+              <div class="math__row math__row--accent"><span>Expected net</span><strong id="sz-net">0.000 kT</strong></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ RATCHET ============================ -->
+    <section class="section" id="ratchet">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">03 / Flashing ratchet</span>
+          <h2>Turn noise into drift</h2>
+          <p>
+            A particle sits in a tilted periodic potential. Switch the potential off and on again.
+            The asymmetric slope rectifies thermal kicks into a net current. The symmetric control
+            does not, which is the whole point.
+          </p>
+        </div>
+        <div class="section__badge" id="ratchet-badge">running</div>
+      </div>
+
+      <section class="card ratchet-stage">
+        <div class="ratchet-stage__head">
+          <div>
+            <h3>Particle ensemble</h3>
+            <p id="ratchet-state">Potential on.</p>
+          </div>
+          <div class="physics__controls">
+            <button class="btn btn--primary" id="ratchet-run" type="button">Pause</button>
+            <button class="btn btn--ghost" id="ratchet-reset" type="button">Reset</button>
+          </div>
+        </div>
+        <canvas id="ratchet-canvas"></canvas>
+        <div class="ratchet-readout">
+          <div class="readout">
+            <span>Asymmetric current</span>
+            <strong id="ratchet-asym">0.0000</strong>
+            <small>emerald ensemble</small>
+          </div>
+          <div class="readout">
+            <span>Symmetric current</span>
+            <strong id="ratchet-sym">0.0000</strong>
+            <small>rose control</small>
+          </div>
+          <div class="readout">
+            <span>Rectification ratio</span>
+            <strong id="ratchet-ratio">—</strong>
+            <small>asymmetric / symmetric</small>
+          </div>
+          <div class="readout">
+            <span>Simulated time</span>
+            <strong id="ratchet-time">0.0</strong>
+            <small>one period = 0.10</small>
+          </div>
         </div>
       </section>
 
-      <section class="card">
-        <div class="card__head">
-          <h2>Parameters</h2>
-          <span>Live</span>
-        </div>
-
-        <div class="field-grid">
-          <label class="field">
-            <span>Initial capital</span>
-            <input id="capital" type="number" value="10000" min="100" max="10000000" step="1000">
-          </label>
-          <label class="field">
-            <span>Steps</span>
-            <input id="steps" type="number" value="100" min="10" max="1000" step="10">
-          </label>
-        </div>
-
+      <section class="card ratchet-controls">
         <div class="slider">
-          <div class="slider__head">
-            <span>Asset up-move</span>
-            <output id="up-value">+100%</output>
-          </div>
-          <input id="up" type="range" min="5" max="200" step="1" value="100">
+          <div class="slider__head"><span>Asymmetry</span><output id="asym-value">0.25</output></div>
+          <input id="asymmetry" type="range" min="0" max="50" step="1" value="25">
         </div>
-
         <div class="slider">
-          <div class="slider__head">
-            <span>Asset down-move</span>
-            <output id="down-value">−50%</output>
-          </div>
-          <input id="down" type="range" min="5" max="90" step="1" value="50">
+          <div class="slider__head"><span>Barrier</span><output id="barrier-value">2.0 kT</output></div>
+          <input id="barrier" type="range" min="50" max="400" step="10" value="200">
         </div>
-
         <div class="slider">
-          <div class="slider__head">
-            <span>Win probability</span>
-            <output id="prob-value">50%</output>
-          </div>
-          <input id="prob" type="range" min="10" max="90" step="1" value="50">
+          <div class="slider__head"><span>Flash period</span><output id="period-value">0.10</output></div>
+          <input id="period" type="range" min="2" max="40" step="1" value="10">
         </div>
-
         <div class="slider">
-          <div class="slider__head">
-            <span>Target risky allocation</span>
-            <output id="weight-value">50%</output>
-          </div>
-          <input id="weight" type="range" min="0" max="100" step="5" value="50">
+          <div class="slider__head"><span>Duty cycle</span><output id="duty-value">50%</output></div>
+          <input id="duty" type="range" min="20" max="80" step="5" value="50">
         </div>
-
-        <label class="field">
-          <span>Rebalancing frequency</span>
-          <select id="frequency">
-            <option value="1" selected>Every step</option>
-            <option value="5">Every 5 steps</option>
-            <option value="10">Every 10 steps</option>
-            <option value="0">Never (buy and hold)</option>
-          </select>
-        </label>
-
         <div class="slider">
-          <div class="slider__head">
-            <span>Fee / slippage</span>
-            <output id="fee-value">0.00%</output>
-          </div>
-          <input id="fee" type="range" min="0" max="2" step="0.05" value="0">
+          <div class="slider__head"><span>Temperature</span><output id="ratchet-kt-value">1.00 kT</output></div>
+          <input id="ratchet-kt" type="range" min="20" max="200" step="10" value="100">
         </div>
-        <p class="hint">The fee is charged on the dollar amount traded during a rebalance.</p>
+        <div class="slider">
+          <div class="slider__head"><span>Speed</span><output id="ratchet-speed-value">1.0×</output></div>
+          <input id="ratchet-speed" type="range" min="25" max="300" step="25" value="100">
+        </div>
       </section>
+    </section>
 
-      <section class="card card--math">
-        <div class="card__head">
-          <h2>Expected growth math</h2>
-          <span>Per step</span>
-        </div>
-        <div class="math">
-          <div class="math__row">
-            <span>Arithmetic, 100% asset</span>
-            <strong id="math-arith">+25.00%</strong>
-          </div>
-          <div class="math__row">
-            <span>Geometric, 100% asset</span>
-            <strong id="math-asset">0.00%</strong>
-          </div>
-          <div class="math__row math__row--accent">
-            <span>Geometric, rebalanced</span>
-            <strong id="math-rebal">+6.07%</strong>
-          </div>
-        </div>
-        <p class="hint">The rebalanced edge is the gap between the two geometric rates.</p>
-      </section>
-    </aside>
-
-    <section class="workspace">
-      <div class="statusbar">
-        <div class="statusbar__left">
-          <span class="mode" id="mode">Single path</span>
-          <span id="status">Ready</span>
-        </div>
-        <div class="scale">
-          <button class="scale__btn is-active" id="log" type="button">Log</button>
-          <button class="scale__btn" id="linear" type="button">Linear</button>
+    <!-- ============================ MATH ============================ -->
+    <section class="section" id="math">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">04 / The mathematics</span>
+          <h2>Every claim, written down</h2>
+          <p>
+            The numbers in the panels above come from these expressions. The live values follow the
+            sliders, so the algebra and the animation cannot drift apart.
+          </p>
         </div>
       </div>
 
-      <section class="card chart-card">
-        <div class="chart-head">
-          <div>
-            <h2>Portfolio equity curve</h2>
-            <p id="chart-sub">Rebalanced portfolio against the 100% risky asset and cash.</p>
-          </div>
-          <div class="legend">
-            <span><i class="dot dot--emerald"></i>Rebalanced</span>
-            <span><i class="dot dot--rose"></i>100% risky</span>
-            <span><i class="dot dot--slate"></i>Cash</span>
-          </div>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="chart" width="1000" height="440"></canvas>
-        </div>
-      </section>
+      <div class="mathgrid">
+        <section class="card formula">
+          <div class="card__head"><h3>1. The ideal cycle</h3><span>Szilard, 1929</span></div>
+          <div class="formula__eq">W = k<sub>B</sub>T ln 2</div>
+          <p>
+            One particle in a box of volume <span class="mono">V</span>. A partition is inserted at
+            the midpoint. The particle is trapped in one half, then the partition slides to the far
+            wall. The isothermal expansion from <span class="mono">V/2</span> to
+            <span class="mono">V</span> does
+            <span class="mono">kT ln(V / (V/2)) = kT ln 2</span> of work.
+          </p>
+          <div class="formula__eq formula__eq--small">W<sub>erase</sub> = k<sub>B</sub>T ln 2</div>
+          <p>Landauer's cost for erasing the one bit the demon wrote down. Net work is zero.</p>
+        </section>
 
-      <section class="metrics" id="metrics"></section>
+        <section class="card formula">
+          <div class="card__head"><h3>2. The noisy demon</h3><span>Sagawa and Ueda, 2008</span></div>
+          <div class="formula__eq">I = 1 − H<sub>2</sub>(e) bits</div>
+          <div class="formula__eq formula__eq--small">W<sub>max</sub> = k<sub>B</sub>T ln 2 · I</div>
+          <div class="formula__eq formula__eq--small">x* = 1 − 2e</div>
+          <p>
+            A measurement that is wrong with probability <span class="mono">e</span> carries less
+            than one bit. The demon should stop the piston early, at the fraction
+            <span class="mono">x*</span>, because a wrong guess then costs less.
+          </p>
+          <div class="formula__live">
+            <span>Live: e = <b id="math-e">0%</b></span>
+            <span>I = <b id="math-info">1.000</b> bit</span>
+            <span>W = <b id="math-wmax">0.693</b> kT</span>
+          </div>
+        </section>
 
-      <section class="card explain">
-        <div class="card__head">
-          <h2>What the curve is showing</h2>
-          <span>The intuition</span>
+        <section class="card formula">
+          <div class="card__head"><h3>3. The second law, statistically</h3><span>Jarzynski, 1997</span></div>
+          <div class="formula__eq">⟨ e<sup>−βW</sup> ⟩ = e<sup>−βΔF</sup></div>
+          <p>
+            Averages over many short, irreversible cycles reproduce the reversible free energy
+            difference. The exponential average is dominated by rare trajectories, which is why a
+            demon that only sometimes wins still cannot win on average.
+          </p>
+          <div class="formula__live">
+            <span>β = 1 / k<sub>B</sub>T</span>
+            <span>ΔF = −k<sub>B</sub>T ln 2</span>
+          </div>
+        </section>
+
+        <section class="card formula">
+          <div class="card__head"><h3>4. Rebalancing premium</h3><span>Shannon's demon</span></div>
+          <div class="formula__eq">dS<sub>i</sub>/S<sub>i</sub> = μ<sub>i</sub> dt + σ<sub>i</sub> dW<sub>i</sub></div>
+          <div class="formula__eq formula__eq--small">
+            g<sub>p</sub> = Σ w<sub>i</sub> g<sub>i</sub> + ½ ( Σ w<sub>i</sub>σ<sub>i</sub><sup>2</sup> − σ<sub>p</sub><sup>2</sup> )
+          </div>
+          <p>
+            The first term is what the assets do. The second term is what rebalancing does. It is
+            non-negative by Cauchy-Schwarz and vanishes only when every asset earns the same return.
+          </p>
+          <div class="formula__eq formula__eq--small">
+            γ<sub>p</sub> = w(1 − w)(1 − ρ)σ<sup>2</sup>
+          </div>
+          <p>Two assets, equal volatility, correlation <span class="mono">ρ</span>, weight <span class="mono">w</span>.</p>
+          <div class="formula__live">
+            <span>σ<sub>p</sub><sup>2</sup> = <b id="math-portvar">0.0400</b></span>
+            <span>γ<sub>p</sub> = <b id="math-gamma">0.0400</b> / yr</span>
+            <span>Net of fees = <b id="math-netgamma">0.0400</b> / yr</span>
+          </div>
+        </section>
+
+        <section class="card formula formula--wide">
+          <div class="card__head"><h3>5. Why zero arithmetic drift is the honest test</h3><span>the caveat</span></div>
+          <div class="formula__eq formula__eq--small">
+            E[log(1 + r)] = E[r] − ½ Var(r) + O(r<sup>3</sup>)
+          </div>
+          <p>
+            A price that is a martingale has <span class="mono">E[r] = 0</span> and therefore a
+            negative expected log return. Rebalancing adds the excess growth term, but it cannot
+            make a negative drift positive on its own. The rebalanced portfolio loses less, not
+            more. Switch the regime toggle to <span class="mono">Zero arithmetic</span> and the
+            curve tells you the same thing.
+          </p>
+          <p>
+            The zero log regime is the cleaner demonstration. Each asset is a martingale in log
+            price, every asset ends flat on average, and the rebalanced portfolio still compounds.
+          </p>
+        </section>
+
+        <section class="card formula formula--wide">
+          <div class="card__head"><h3>6. Costs and turnover</h3><span>where the edge goes</span></div>
+          <div class="formula__eq formula__eq--small">
+            g<sub>net</sub> = γ<sub>p</sub> − c · τ
+          </div>
+          <p>
+            <span class="mono">c</span> is the proportional cost per unit traded and
+            <span class="mono">τ</span> is one-way turnover. More frequent rebalancing raises both
+            terms. There is an interior optimum, and it moves toward slower rebalancing as costs
+            rise.
+          </p>
+          <div class="formula__live">
+            <span>Rebalances = <b id="math-turnover">0</b></span>
+            <span>Cost drag = <b id="math-drag">0.0000</b> / yr</span>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================ RESULTS ============================ -->
+    <section class="section" id="results">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">05 / Experiment results</span>
+          <h2>The Python runs behind the page</h2>
+          <p>
+            These are the recorded outputs of the command line experiments, read live from
+            <span class="mono">results/summary.json</span>. The figures below are the same PNGs the
+            report uses.
+          </p>
         </div>
-        <div class="explain__grid">
-          <div>
-            <h3>The volatility trap</h3>
-            <p>A +100% then −50% leaves the asset exactly where it started. The arithmetic average is +25%, but the geometric average is zero.</p>
-          </div>
-          <div>
-            <h3>Buy low, sell high</h3>
-            <p>Rebalancing takes profits after a rise and buys after a fall. The portfolio owns the dispersion between the two assets.</p>
-          </div>
-          <div>
-            <h3>Friction and limits</h3>
-            <p>Fees, slippage, and taxes eat the edge. Raise the fee slider and watch the rebalanced curve bend toward the risky asset.</p>
-          </div>
-        </div>
-      </section>
+        <div class="section__badge" id="results-badge">loading</div>
+      </div>
+
+      <div class="results">
+        <section class="card results__table">
+          <div class="card__head"><h3>Szilard engine</h3><span>units of kT</span></div>
+          <div class="rtable" id="rtable-szilard"></div>
+        </section>
+        <section class="card results__table">
+          <div class="card__head"><h3>Flashing ratchet</h3><span>current per unit time</span></div>
+          <div class="rtable" id="rtable-ratchet"></div>
+        </section>
+        <section class="card results__table">
+          <div class="card__head"><h3>Portfolio</h3><span>log growth</span></div>
+          <div class="rtable" id="rtable-portfolio"></div>
+        </section>
+        <section class="card results__table">
+          <div class="card__head"><h3>Reproduce it</h3><span>terminal</span></div>
+          <div class="cmdlist" id="cmdlist"></div>
+        </section>
+      </div>
+
+      <div class="figures" id="figures"></div>
     </section>
   </main>
 
   <footer class="footer">
-    Runs locally. Physics experiments remain in the CLI: <code>python -m maxwell_ec szilard</code> and <code>python -m maxwell_ec ratchet</code>.
+    <span>Runs locally. No build step, no CDN, no network calls beyond this server.</span>
+    <span class="mono">python -m maxwell_ec ui</span>
   </footer>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/js/util.js"></script>
+  <script src="/static/js/portfolio.js"></script>
+  <script src="/static/js/szilard.js"></script>
+  <script src="/static/js/ratchet.js"></script>
+  <script src="/static/js/math.js"></script>
+  <script src="/static/js/results.js"></script>
+  <script src="/static/js/app.js"></script>
 </body>
 </html>

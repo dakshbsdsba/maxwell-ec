@@ -62,7 +62,7 @@ The bar redraws in place on a terminal and prints quarterly lines when the outpu
 
 ## Local UI
 
-The repo ships a single-page Shannon's Demon simulator with a live portfolio equity curve. It has no build step and no extra dependencies.
+The repo ships a browser laboratory for all three experiments. The page is one scrolling screen with five sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
 
 ```bash
 .venv/bin/python -m maxwell_ec ui
@@ -70,16 +70,25 @@ The repo ships a single-page Shannon's Demon simulator with a live portfolio equ
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only by default. Use `--host` and `--port` to change that.
 
-The page has one screen:
+The five sections:
 
-- Presets for the classic coin flip, crypto volatility, and leveraged equity.
-- Sliders for the up move, down move, win probability, target risky allocation, rebalancing frequency, and fee/slippage.
-- A main chart comparing the rebalanced portfolio, the 100% risky asset, and cash.
-- A Monte Carlo button that shows the median and the 10th to 90th percentile band across 500 paths.
-- Metric cards for final value, total return, geometric growth per step, drawdown, fees, and trades.
-- A small math panel showing the arithmetic rate, the asset geometric rate, and the rebalanced geometric rate.
+- **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 756 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws 200 paths and a 10th to 90th percentile band. The metric cards and the harvested edge panel follow the same payload.
+- **Szilard engine.** A live cycle animation. The measurement error slider changes how often the demon is wrong, the temperature slider rescales every energy, and the speed slider changes the pace. The ledger accumulates gross work and erasure cost, and the expected values show the mutual information, the optimal expansion fraction, and the net work per cycle.
+- **Flashing ratchet.** Recorded trajectories for the asymmetric potential and the symmetric control, played back side by side. Sliders for asymmetry, barrier, period, duty cycle, temperature, and speed. The readout shows both currents and their ratio.
+- **The mathematics.** The six results the project rests on, with live values from the current sliders: the ideal cycle, the noisy demon, Jarzynski's equality, the rebalancing premium, the zero-arithmetic caveat, and the cost model.
+- **Experiment results.** The recorded numbers from `results/summary.json`, the ten figures from the report, and the commands that reproduce them, each with a copy button.
 
-The simulator runs entirely in the browser. The Python side serves the static page with a standard-library `ThreadingHTTPServer`, so there is no Flask or Node build in the loop. The physics experiments stay in the CLI: `szilard` and `ratchet`.
+The API is small and read only:
+
+| Endpoint | What it runs |
+|---|---|
+| `/api/portfolio` | `lab.portfolio_payload` |
+| `/api/portfolio/mc` | `lab.portfolio_monte_carlo` |
+| `/api/szilard` | `lab.szilard_payload` |
+| `/api/ratchet` | `lab.ratchet_payload` |
+| `/api/summary` | `results/summary.json` |
+
+`lab.py` is the only bridge. It calls `portfolio`, `analytics`, `szilard`, `information`, and `ratchet` directly. The JavaScript never integrates a Langevin equation and never prices a portfolio. It draws the payload.
 
 ## Tests and checks
 
@@ -89,7 +98,7 @@ The simulator runs entirely in the browser. The Python side serves the static pa
 .venv/bin/python -m flake8 .
 ```
 
-The suite has 58 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, and the static UI server. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
+The suite has 74 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, the payload builders, and the HTTP API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
 
 ## Repository layout
 
@@ -105,8 +114,16 @@ maxwell_ec/
   analytics.py       variance, excess growth, and transaction costs
   experiments.py     experiment orchestration
   progress.py        terminal progress bars and ETAs
-  webapp.py          local static server for the UI
-  web/               single-page simulator (HTML, CSS, canvas JS)
+  lab.py             JSON payloads for the local UI
+  webapp.py          local server and read-only API
+  web/               page shell, styles, and one script per section
+    js/util.js
+    js/portfolio.js
+    js/szilard.js
+    js/ratchet.js
+    js/math.js
+    js/results.js
+    js/app.js
   figure_style.py    shared Matplotlib style
   figures_szilard.py
   figures_ratchet.py
@@ -120,6 +137,7 @@ tests/
   test_portfolio.py
   test_analytics.py
   test_progress.py
+  test_lab.py
   test_webapp.py
 results/
   fig_*.png          generated figures

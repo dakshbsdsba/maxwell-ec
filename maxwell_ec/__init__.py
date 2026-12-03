@@ -1,6 +1,6 @@
 """Information engines and volatility harvesting.
 
-The package has four layers:
+The package has five layers:
 
 * ``information``, ``entropy_audit``, ``szilard``, and ``szilard_sim``
   model the Szilard engine, its entropy accounting, and its piston.
@@ -9,8 +9,9 @@ The package has four layers:
   its excess growth.
 * ``experiments``, the ``figures_*`` modules, and ``cli`` turn the models
   into reproducible results and plots.
-* ``progress`` adds terminal progress bars and ETAs. ``webapp`` serves
-  the single-page Shannon's Demon simulator.
+* ``progress`` adds terminal progress bars and ETAs. ``lab`` turns the
+  model outputs into JSON payloads. ``webapp`` serves the browser
+  laboratory and its read-only API.
 """
 
 __version__ = "0.1.0"
