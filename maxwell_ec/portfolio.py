@@ -17,6 +17,7 @@ held at zero:
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -249,12 +250,27 @@ class MarketResult:
         }
 
 
-def simulate_market(config: MarketConfig, n_paths: int) -> MarketResult:
+def _path_growth(config: MarketConfig, seed: int) -> tuple[np.ndarray, float, float]:
+    """Return asset log growth and both portfolio growths for one path."""
+    prices = simulate_paths(replace(config, seed=seed))
+    assets = np.log(prices[-1] / prices[0])
+    rebalanced = terminal_log_growth(rebalanced_portfolio(prices, config.weights))
+    buy_hold = terminal_log_growth(buy_and_hold_portfolio(prices, config.weights))
+    return assets, rebalanced, buy_hold
+
+
+def simulate_market(
+    config: MarketConfig,
+    n_paths: int,
+    on_path: Callable[[int, int], None] | None = None,
+) -> MarketResult:
     """Run many independent market paths and compare three strategies.
 
     Args:
         config: Market parameters.
         n_paths: Number of independent paths.
+        on_path: Optional callback receiving ``(completed_paths, n_paths)``
+            roughly every five percent of the run.
 
     Returns:
         A :class:`MarketResult` with terminal log growth for every asset,
@@ -268,16 +284,15 @@ def simulate_market(config: MarketConfig, n_paths: int) -> MarketResult:
     assets = np.empty((n_paths, config.n_assets))
     rebalanced = np.empty(n_paths)
     buy_hold = np.empty(n_paths)
+    report_every = max(1, n_paths // 20)
     for index in range(n_paths):
-        path_config = replace(config, seed=config.seed + index)
-        prices = simulate_paths(path_config)
-        assets[index] = np.log(prices[-1] / prices[0])
-        rebalanced[index] = terminal_log_growth(
-            rebalanced_portfolio(prices, config.weights)
+        assets[index], rebalanced[index], buy_hold[index] = _path_growth(
+            config, config.seed + index
         )
-        buy_hold[index] = terminal_log_growth(
-            buy_and_hold_portfolio(prices, config.weights)
-        )
+        if on_path is not None and (index + 1) % report_every == 0:
+            on_path(index + 1, n_paths)
+    if on_path is not None and n_paths % report_every != 0:
+        on_path(n_paths, n_paths)
     return MarketResult(
         asset_log_growth=assets,
         rebalanced_log_growth=rebalanced,

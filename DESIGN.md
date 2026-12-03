@@ -23,6 +23,8 @@ constants
 information, szilard, entropy_audit, szilard_sim, ratchet,
 portfolio, analytics
    |
+   +--> progress      (terminal bars and ETAs)
+   |
    +--> experiments --> figure_style
             |               |
             |               +--> figures_szilard
@@ -30,10 +32,12 @@ portfolio, analytics
             |               +--> figures_portfolio
             |               +--> figures_growth
    |
-   +--> cli
+   +--> ui_service --> webapp --> web/
+   |
+   +--> cli --> experiments, webapp
 ```
 
-No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `experiments` is the only module that knows about all three experiments. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `cli` parses arguments and calls `experiments`.
+No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `progress` has no local dependencies. `experiments` is the only module that knows about all three experiments and it imports `progress`. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `ui_service` imports the model modules and never writes files. `webapp` imports `ui_service` and serves the `web/` assets. `cli` parses arguments and calls `experiments` or `webapp`.
 
 ## 2. `constants.py`
 
@@ -357,7 +361,7 @@ Closed-form variance, excess growth, turnover, and a cost-aware rebalancing simu
 
 The variance and excess growth are closed-form functions, separate from the Monte Carlo. The alternative is to estimate them only from simulations. The closed forms are exact, fast, and testable, and they give the simulation a target to check against. The cost simulation is a separate function because it changes the state update: the weights drift between rebalances, and the value is reduced by the cost. Mixing it into `rebalanced_portfolio` would add a branch to the hot loop and make the base case harder to read.
 
-## 8. `experiments.py` and the figure modules
+## 8. `experiments.py`, `progress.py`, and the figure modules
 
 `experiments.py` is the orchestration layer. Each `run_*` function:
 
@@ -368,25 +372,126 @@ The variance and excess growth are closed-form functions, separate from the Mont
 
 `run_all` calls the three `run_*` functions and writes `results/summary.json`.
 
+### 8.1 `progress.py`
+
+A progress bar with an ETA, written to `stderr` so the JSON on `stdout` stays clean.
+
+| Item | Meaning |
+|---|---|
+| `total` | Number of work units. Must be positive. |
+| `label` | Left-hand label, padded to 18 characters. |
+| `stream` | Output stream, default `sys.stderr`. |
+| `width` | Bar width in characters, default 26. |
+| `interactive` | Redraw with `\r` on a terminal, print quarterly lines otherwise. |
+
+The ETA is `elapsed * (total - completed) / completed`. At zero completed units it is `--:--`. The bar is clamped to `[0, total]`, and `close()` is idempotent.
+
+Invariants:
+
+1. `render_bar` always returns exactly `width` characters.
+2. `0 <= completed <= total` after every update.
+3. The percentage is monotone non-decreasing.
+4. No write happens after `close()`.
+5. A non-terminal stream prints at most one line per quarter of the run.
+
+Edge cases: `total <= 0` raises `ValueError` in the constructor. `completed > total` is clamped rather than rejected. `close()` at 100 percent does not print a duplicate line. A non-finite ETA prints `--:--`.
+
+The alternative is `tqdm`, which is a dependency and whose ETA line is harder to keep consistent with the project's output. The module is about 100 lines and has no third-party imports.
+
+### 8.2 The figure modules
+
 The figure code is split by experiment. `figures_szilard.py` has the two Szilard figures. `figures_ratchet.py` has the current scan and the trajectory. `figures_portfolio.py` has the median paths, the round trip, the drift comparison, and the growth histograms. `figures_growth.py` has the premium curves and the cost scan. `figure_style.py` holds the shared colors, the `prepare` function, and the `save` helper. Every figure function takes result objects, draws with Matplotlib, and writes a PNG. `figure_style.py` sets the `Agg` backend at import time, so it works on a headless machine. No figure function returns a value. The only side effect is the PNG file.
 
 The figures do not recompute the physics. They read the arrays and scalars from the result objects. The one exception is `figures_portfolio._plot_median_paths`, which simulates 200 median paths because the median path is a property of the ensemble, not of a single `MarketResult`. That simulation uses the same `MarketConfig` and the same `simulate_paths` function, so it is consistent with the main experiment.
 
-## 9. `cli.py`
+## 9. `ui_service.py`, `webapp.py`, and `cli.py`
+
+### 9.1 `ui_service.py`
+
+The service validates slider values, runs the same model code as the CLI, and returns plain JSON. It never writes files and has no mutable global state.
+
+Input payload:
+
+```json
+{"experiment": "portfolio", "params": {"volatility": 0.4}}
+```
+
+Output shape:
+
+| Field | Contents |
+|---|---|
+| `experiment` | Echo of the selected experiment |
+| `title` | Short human title |
+| `metrics` | List of `{label, value, unit}` records |
+| `chart` | `{kind, ...}` where kind is `bars`, `histogram`, or `lines` |
+| `notes` | One short interpretation paragraph |
+
+Parameter ranges:
+
+| Experiment | Parameters |
+|---|---|
+| Portfolio | volatility `0.01-1.0`, correlation `-0.9-0.9`, cost `0-200` bp, rebalance `1-252` days, horizon `1-10` years, paths `50-2000` |
+| Round trip | gain `5-300` percent, loss `5-95` percent, cost `0-200` bp, weight `0.05-0.95` |
+| Szilard | cycles `50-500`, stiffness `20-1000`, kT `0.2-3.0`, steps `5000-30000` |
+| Ratchet | period `0.02-0.5`, barrier `0.5-4.0`, asymmetry `0-0.6`, particles `100-1000`, cycles `20-100`, kT `0.2-3.0` |
+
+Invariants:
+
+1. Every returned number is finite and JSON-serializable.
+2. A chart kind is one of the three known kinds.
+3. The service never writes to `results/` or any other path.
+4. The same parameters produce the same result because every run uses seed 0.
+
+Edge cases: an unknown experiment raises `ValueError`. A non-object payload or `params` raises `ValueError`. A value outside its range raises `ValueError`. `NaN` and infinity are rejected. A zero cost is allowed. A zero correlation is allowed.
+
+The alternative is to duplicate the model in JavaScript. That would drift from the Python implementation. The service keeps one source of truth.
+
+### 9.2 `webapp.py`
+
+A `ThreadingHTTPServer` with three routes:
+
+| Route | Method | Response |
+|---|---|---|
+| `/` | GET | `web/index.html` |
+| `/static/<name>` | GET | A CSS or JS file from `web/` |
+| `/api/defaults` | GET | Default slider values |
+| `/api/run` | POST | A simulation result or a JSON error |
+
+The request body is capped at one megabyte. Static paths are resolved under `web/` and rejected if they escape it. The server binds to `127.0.0.1` by default. `log_message` is silent so normal UI use does not fill the terminal.
+
+Invariants:
+
+1. No request writes to disk.
+2. A path outside `web/` returns 404, not file contents.
+3. A bad parameter returns 400 with `{"ok": false, "error": ...}`.
+4. A valid run returns 200 with `{"ok": true, "result": ...}`.
+
+The alternative is Flask. The standard library server is enough for a single-user local tool and adds no dependency.
+
+### 9.3 `cli.py`
 
 Inputs:
 
-- `command`: one of `szilard`, `ratchet`, `portfolio`, `all`.
+- `command`: one of `szilard`, `ratchet`, `portfolio`, `all`, `ui`.
 - `--output`: directory, default `results`.
+- `--no-progress`: disable the terminal progress bars.
+- `--host` and `--port`: web UI bind address.
 
 Outputs:
 
-- Creates the output directory.
+- Creates the output directory for the experiment commands.
 - Runs the requested experiment.
-- Prints the summary as JSON to stdout.
+- Prints the summary as JSON to `stdout`.
 - Writes figures and, for `all`, `summary.json`.
+- For `ui`, starts the local server and blocks until interrupted.
 
-The CLI does not catch exceptions. A bad configuration or a missing dependency surfaces as a traceback, which is the right behavior for a research script. A production CLI would catch and format the error.
+The CLI does not catch experiment exceptions. A bad configuration or a missing dependency surfaces as a traceback, which is the right behavior for a research script. The web API does catch `ValueError` and returns a 400 so the browser can show the message.
+
+### 9.4 Web assets
+
+`web/index.html` is the shell, `web/style.css` holds the visual system, and `web/app.js` handles tabs, sliders, `fetch`, and canvas charts. There is no build step, no framework, and no CDN. The browser draws bars, histograms, and lines from the JSON the service returns.
+
+The design choice is vanilla JavaScript over React or Vue. The UI has four forms and three chart types. A framework would add a build tool and a dependency without removing real duplication.
 
 ## 10. Tests as specification
 
@@ -397,6 +502,9 @@ The CLI does not catch exceptions. A bad configuration or a missing dependency s
 | `tests/test_ratchet.py` | Periodic forces, zero current for static and symmetric controls, positive current for asymmetric flashing, trajectory shape |
 | `tests/test_portfolio.py` | Round-trip example, manual rebalancing, buy-and-hold identity, configuration validation, zero-log and zero-arithmetic behavior |
 | `tests/test_analytics.py` | Variance identities, excess growth nonnegativity, zero-premium cases, turnover, cost drag |
+| `tests/test_progress.py` | Duration formatting, bar length, clamping, progress updates, close behavior |
+| `tests/test_ui_service.py` | Defaults, four experiment dispatches, chart shapes, range rejection, unknown experiment |
+| `tests/test_webapp.py` | Index and defaults routes, run endpoint, 400 on a bad parameter |
 
 Every test is named after the behavior it checks. A failure points to a broken invariant, not to an implementation detail.
 
@@ -408,7 +516,7 @@ The full experiment runs in about two minutes on the machine used for this repor
 - The ratchet scan: six periods times 100 cycles times up to 1,000 steps, vectorized over 2,000 particles.
 - The portfolio cost scan: 25 cells times 50 seeds times 2,520 steps.
 
-The tests run in about 15 seconds. The slowest test is the piston convergence check.
+The tests run in about 20 seconds. The slowest test is the piston convergence check. A default UI run is smaller: about five seconds for the portfolio tab, two seconds for the Szilard tab, and under one second for the ratchet tab.
 
 ## 12. Alternatives considered and rejected
 

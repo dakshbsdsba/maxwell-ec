@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maxwell Lab</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead__mark">M / S</div>
+    <div class="masthead__text">
+      <div class="masthead__title">Maxwell Lab</div>
+      <div class="masthead__sub">Information engines and volatility harvesting, run locally</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <nav class="tabs" id="tabs" aria-label="Experiments">
+        <button class="tab is-active" data-experiment="portfolio" type="button">Portfolio</button>
+        <button class="tab" data-experiment="round_trip" type="button">Round trip</button>
+        <button class="tab" data-experiment="szilard" type="button">Szilard</button>
+        <button class="tab" data-experiment="ratchet" type="button">Ratchet</button>
+      </nav>
+
+      <div class="control-list" id="controls"></div>
+
+      <button class="run" id="run" type="button">Run simulation</button>
+      <div class="status" id="status">Ready.</div>
+    </aside>
+
+    <section class="stage">
+      <div class="stage__head">
+        <div>
+          <div class="eyebrow" id="stage-eyebrow">Experiment 01</div>
+          <h1 id="stage-title">Portfolio</h1>
+        </div>
+        <div class="stage__note" id="stage-note">Zero log drift, rebalanced 50/50</div>
+      </div>
+
+      <div class="metrics" id="metrics"></div>
+
+      <div class="chart-wrap">
+        <canvas id="chart" width="900" height="420"></canvas>
+      </div>
+
+      <div class="notes" id="notes"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Runs on this machine. The server binds to loopback by default. No data leaves it.
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

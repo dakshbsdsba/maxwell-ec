@@ -15,6 +15,7 @@ that recovers the hard-wall result ``kT ln 2``.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -199,11 +200,16 @@ def _equilibrate(
     return x
 
 
-def simulate_piston(config: PistonConfig) -> PistonResult:
+def simulate_piston(
+    config: PistonConfig,
+    on_step: Callable[[int, int], None] | None = None,
+) -> PistonResult:
     """Simulate many independent Szilard cycles with a moving soft wall.
 
     Args:
         config: Simulation parameters.
+        on_step: Optional callback receiving ``(completed_steps, total_steps)``
+            roughly every one percent of the protocol.
 
     Returns:
         A :class:`PistonResult` with one work value per cycle.
@@ -213,6 +219,7 @@ def simulate_piston(config: PistonConfig) -> PistonResult:
     x = _equilibrate(x, config, rng)
     length = np.full(config.n_cycles, config.length_initial)
     work = np.zeros(config.n_cycles)
+    report_every = max(1, config.n_steps // 100)
     for step in range(config.n_steps):
         fraction = (step + 1) / config.n_steps
         new_length = (
@@ -227,4 +234,8 @@ def simulate_piston(config: PistonConfig) -> PistonResult:
         )
         length = new_length
         x = _langevin_step(x, length, config, rng)
+        if on_step is not None and (step + 1) % report_every == 0:
+            on_step(step + 1, config.n_steps)
+    if on_step is not None and config.n_steps % report_every != 0:
+        on_step(config.n_steps, config.n_steps)
     return PistonResult(work=work, config=config)
