@@ -103,7 +103,6 @@ const SzilardLab = (() => {
     els.fractionOut.textContent = `${Math.round(summary.fraction * 100)}%`;
     els.expectedGross.textContent = `${summary.expected_gross.toFixed(3)} kT`;
     els.expectedNet.textContent = `${summary.expected_net.toFixed(3)} kT`;
-    if (typeof MathPanel !== "undefined") MathPanel.setSzilard(summary);
   }
 
   function paintLedger() {

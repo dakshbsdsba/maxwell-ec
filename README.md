@@ -62,7 +62,7 @@ The bar redraws in place on a terminal and prints quarterly lines when the outpu
 
 ## Local UI
 
-The repo ships a browser laboratory for all four experiments. The page is one scrolling screen with six sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
+The repo ships a browser laboratory for all four experiments. The page is one scrolling screen with five sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
 
 ```bash
 .venv/bin/python -m maxwell_ec ui
@@ -70,13 +70,12 @@ The repo ships a browser laboratory for all four experiments. The page is one sc
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only by default. Use `--host` and `--port` to change that.
 
-The six sections:
+The five sections:
 
 - **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 10000 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. A move-model toggle switches between the volatility-driven lognormal step and explicit up and down moves, with sliders for both. The Classic +100 / −50 preset loads the textbook case in one click. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws up to 200 paths and a 10th to 90th percentile band, with fewer paths on long horizons so the request stays responsive.
 - **Maxwell's demon.** A two-chamber gas with a velocity-selective door. The demon opens for fast particles moving right and slow particles moving left, and closes otherwise. The panel shows both temperatures, the gap, the fraction of fast particles on the right, the door decisions, and the Landauer cost of the memory. Turn the demon off and the gas returns to equilibrium.
 - **Szilard engine.** A live cycle animation. The measurement error slider changes how often the demon is wrong, the temperature slider rescales every energy, and the speed slider changes the pace. The ledger accumulates gross work and erasure cost, and the expected values show the mutual information, the optimal expansion fraction, and the net work per cycle.
 - **Flashing ratchet.** Recorded trajectories for the asymmetric potential and the symmetric control, played back side by side. Sliders for asymmetry, barrier, period, duty cycle, temperature, and speed. The readout shows both currents and their ratio.
-- **The mathematics.** The six results the project rests on, with live values from the current sliders: the ideal cycle, the noisy demon, Jarzynski's equality, the rebalancing premium, the zero-arithmetic caveat, and the cost model.
 - **Experiment results.** The recorded numbers from `results/summary.json`, the ten figures from the report, and the commands that reproduce them, each with a copy button.
 
 The API is small and read only:
@@ -87,9 +86,10 @@ The API is small and read only:
 | `/api/portfolio/mc` | `lab.portfolio_monte_carlo` |
 | `/api/szilard` | `lab.szilard_payload` |
 | `/api/ratchet` | `lab.ratchet_payload` |
+| `/api/demon` | `lab.demon_payload` |
 | `/api/summary` | `results/summary.json` |
 
-`lab.py` is the only bridge. It calls `portfolio`, `analytics`, `szilard`, `information`, and `ratchet` directly. The JavaScript never integrates a Langevin equation and never prices a portfolio. It draws the payload.
+`lab.py` is the only bridge. It calls `portfolio`, `analytics`, `binomial`, `demon`, `szilard`, `information`, and `ratchet` directly. The JavaScript never integrates a Langevin equation and never prices a portfolio. It draws the payload.
 
 ## Tests and checks
 
@@ -125,7 +125,6 @@ maxwell_ec/
     js/demon.js
     js/szilard.js
     js/ratchet.js
-    js/math.js
     js/results.js
     js/app.js
   figure_style.py    shared Matplotlib style

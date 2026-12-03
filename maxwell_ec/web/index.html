@@ -20,7 +20,6 @@
       <a href="#demon" class="sectionnav__link">Demon</a>
       <a href="#szilard" class="sectionnav__link">Szilard</a>
       <a href="#ratchet" class="sectionnav__link">Ratchet</a>
-      <a href="#math" class="sectionnav__link">Math</a>
       <a href="#results" class="sectionnav__link">Results</a>
     </nav>
     <div class="topbar__actions">
@@ -524,88 +523,11 @@
       </section>
     </section>
 
-    <!-- ============================ MATH ============================ -->
-    <section class="section" id="math">
-      <div class="section__head">
-        <div>
-          <span class="eyebrow">05 / The three ideas</span>
-          <h2>What you actually have to explain</h2>
-          <p>
-            Three sentences and three formulas. Everything else on this page is a consequence of
-            them.
-          </p>
-        </div>
-      </div>
-
-      <div class="mathgrid">
-        <section class="card formula">
-          <div class="card__head"><h3>1. Information is work</h3><span>Szilard</span></div>
-          <div class="formula__eq">W = k<sub>B</sub>T ln 2</div>
-          <p>
-            One bit about which side of the box holds the particle is worth
-            <span class="mono">kT ln 2</span> of work. Erasing that bit costs exactly the same. The
-            demon breaks even. It never wins.
-          </p>
-          <div class="formula__live">
-            <span>One bit = <b>kT ln 2</b></span>
-            <span>Erase = <b>kT ln 2</b></span>
-            <span>Net = <b>0</b></span>
-          </div>
-        </section>
-
-        <section class="card formula">
-          <div class="card__head"><h3>2. A bad measurement is worth less</h3><span>noisy demon</span></div>
-          <div class="formula__eq">W = k<sub>B</sub>T ln 2 × (1 − H(e))</div>
-          <p>
-            If the demon is wrong with probability <span class="mono">e</span>, the measurement
-            carries less than one bit and the work falls by the same amount. At 30 percent error it
-            earns about 0.08 <span class="mono">kT</span> and pays 0.69 to erase. It loses.
-          </p>
-          <div class="formula__live">
-            <span>Error = <b id="math-e">0%</b></span>
-            <span>Information = <b id="math-info">1.000</b> bit</span>
-            <span>Work = <b id="math-wmax">0.693</b> kT</span>
-          </div>
-        </section>
-
-        <section class="card formula">
-          <div class="card__head"><h3>3. Rebalancing pays for disagreement</h3><span>Shannon's demon</span></div>
-          <div class="formula__eq">γ = ½ ( Σ w<sub>i</sub>σ<sub>i</sub><sup>2</sup> − σ<sub>p</sub><sup>2</sup> )</div>
-          <p>
-            The extra growth is the gap between the average variance of the assets and the variance
-            of the portfolio. More movement and less agreement mean a bigger gap. Two equal assets,
-            fully invested, reduce to <span class="mono">γ = w(1 − w)(1 − ρ)σ²</span>.
-          </p>
-          <div class="formula__live">
-            <span>Harvest = <b id="math-gamma">0.0300</b> <span id="math-gamma-unit">/ yr</span></span>
-            <span>After costs = <b id="math-netgamma">0.0300</b> <span id="math-net-unit">/ yr</span></span>
-            <span>Rebalances = <b id="math-turnover">0</b></span>
-          </div>
-        </section>
-
-        <section class="card formula">
-          <div class="card__head"><h3>The one caveat</h3><span>say this out loud</span></div>
-          <p>
-            If the asset has zero arithmetic drift, its expected log return is negative. Rebalancing
-            then reduces the loss, it does not create a gain. The zero log regime is the clean
-            demonstration, and the toggle in the portfolio lab shows both.
-          </p>
-          <p>
-            If someone asks whether this beats the market, the answer is no. It harvests volatility,
-            and it pays costs to do it. The gap after costs is the only number that matters.
-          </p>
-          <div class="formula__live">
-            <span>Cost drag = <b id="math-drag">0.000%</b></span>
-          </div>
-        </section>
-      </div>
-    </section>
-
     <!-- ============================ RESULTS ============================ -->
     <section class="section" id="results">
       <div class="section__head">
         <div>
-          <span class="eyebrow">06 / Experiment results</span>
+          <span class="eyebrow">05 / Experiment results</span>
           <h2>The Python runs behind the page</h2>
           <p>
             These are the recorded outputs of the command line experiments, read live from
@@ -649,7 +571,6 @@
   <script src="/static/js/demon.js"></script>
   <script src="/static/js/szilard.js"></script>
   <script src="/static/js/ratchet.js"></script>
-  <script src="/static/js/math.js"></script>
   <script src="/static/js/results.js"></script>
   <script src="/static/js/app.js"></script>
 </body>

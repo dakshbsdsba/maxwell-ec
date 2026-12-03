@@ -521,7 +521,6 @@ script.
 | `web/js/szilard.js` | Cycle animation and ledger |
 | `web/js/ratchet.js` | Trajectory playback and current readout |
 | `web/js/demon.js` | Gas playback, temperature readout, door controls |
-| `web/js/math.js` | Live values in the formula cards |
 | `web/js/results.js` | Summary tables, figures, and commands |
 | `web/js/app.js` | Section navigation and startup |
 

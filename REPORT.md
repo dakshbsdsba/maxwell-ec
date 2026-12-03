@@ -179,7 +179,7 @@ python3 -m venv .venv
 .venv/bin/python -m maxwell_ec ui
 ```
 
-The `all` command runs the three experiments, writes the figures, and stores the numbers in `results/summary.json`. The `ui` command starts a local browser lab with six sections. The portfolio lab has sliders for volatility, correlation, costs, horizon, and allocation. The demon, Szilard, and ratchet sections run recorded or live cycles from the same Python modules. The results section reads `results/summary.json` and shows the ten figures. The full technical write-up, with the stage-by-stage entropy tables and the noisy-measurement derivations, is in `docs/REPORT_TECHNICAL.md`.
+The `all` command runs the three experiments, writes the figures, and stores the numbers in `results/summary.json`. The `ui` command starts a local browser lab with five sections. The portfolio lab has sliders for volatility, correlation, costs, horizon, and allocation. The demon, Szilard, and ratchet sections run recorded or live cycles from the same Python modules. The results section reads `results/summary.json` and shows the ten figures. The full technical write-up, with the stage-by-stage entropy tables and the noisy-measurement derivations, is in `docs/REPORT_TECHNICAL.md`.
 
 The repository is at <https://github.com/dakshbsdsba/maxwell-ec>. The test suite has 87 tests. Black and flake8 are clean. The code is modular, the interfaces are documented, and `DESIGN.md` explains the inputs, outputs, state transitions, invariants, edge cases, and design choices for every module.
 

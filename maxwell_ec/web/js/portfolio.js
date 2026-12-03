@@ -225,7 +225,6 @@ const PortfolioLab = (() => {
     drawChart();
     drawMetrics();
     drawEdge();
-    if (data.theory && typeof MathPanel !== "undefined") MathPanel.setPortfolio(data);
   }
 
   function seriesForChart() {
