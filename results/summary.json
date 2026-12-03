@@ -1,0 +1,199 @@
+{
+  "szilard": {
+    "main": {
+      "cycles": 600.0,
+      "mean_work": 0.6372408982792209,
+      "stderr_work": 0.002274043283705855,
+      "exact_soft_wall_work": 0.635850167362185,
+      "hard_wall_estimate": 0.6945379114769812,
+      "hard_wall_exact": 0.6931471805599453,
+      "ideal_kt_ln2": 0.6931471805599453
+    },
+    "convergence": [
+      {
+        "protocol_time": 50.0,
+        "mean_work": 0.6196321120980677,
+        "stderr_work": 0.006436728401730476,
+        "hard_wall_estimate": 0.6769291252958279
+      },
+      {
+        "protocol_time": 100.0,
+        "mean_work": 0.6298657744845954,
+        "stderr_work": 0.004520625176910391,
+        "hard_wall_estimate": 0.6871627876823556
+      },
+      {
+        "protocol_time": 200.0,
+        "mean_work": 0.6340482987936024,
+        "stderr_work": 0.0031891716531271437,
+        "hard_wall_estimate": 0.6913453119913626
+      }
+    ],
+    "cycle_accounting": {
+      "clean": {
+        "cycles": 20000.0,
+        "mean_gross_work": 0.6931471805599453,
+        "mean_net_work": 0.0,
+        "stderr_gross_work": 0.0,
+        "measurement_error_rate": 0.0
+      },
+      "noisy": {
+        "cycles": 20000.0,
+        "mean_gross_work": 0.3665261499643616,
+        "mean_net_work": -0.32662103059558356,
+        "stderr_gross_work": 0.0046755998929503455,
+        "measurement_error_rate": 0.1007
+      },
+      "audit": [
+        {
+          "name": "confine and measure",
+          "delta_s_gas": -0.6931471805599453,
+          "delta_s_memory": 0.6931471805599453,
+          "delta_s_environment": 0.0,
+          "work": 0.0,
+          "heat": 0.0,
+          "total_entropy_change": 0.0
+        },
+        {
+          "name": "isothermal expansion",
+          "delta_s_gas": 0.6931471805599453,
+          "delta_s_memory": 0.0,
+          "delta_s_environment": -0.6931471805599453,
+          "work": 0.6931471805599453,
+          "heat": 0.6931471805599453,
+          "total_entropy_change": 0.0
+        },
+        {
+          "name": "erase memory",
+          "delta_s_gas": 0.0,
+          "delta_s_memory": -0.6931471805599453,
+          "delta_s_environment": 0.6931471805599453,
+          "work": -0.6931471805599453,
+          "heat": -0.6931471805599453,
+          "total_entropy_change": 0.0
+        }
+      ]
+    }
+  },
+  "ratchet": {
+    "scan": [
+      {
+        "period": 0.02,
+        "current": 0.07032444369565684,
+        "stderr": 0.0185283250445244
+      },
+      {
+        "period": 0.05,
+        "current": 0.22801453375473968,
+        "stderr": 0.011853203301193445
+      },
+      {
+        "period": 0.1,
+        "current": 0.285733569130622,
+        "stderr": 0.008968135680641708
+      },
+      {
+        "period": 0.2,
+        "current": 0.22328934245074258,
+        "stderr": 0.006184746786048197
+      },
+      {
+        "period": 0.5,
+        "current": 0.09437639297324657,
+        "stderr": 0.003804735858904419
+      },
+      {
+        "period": 1.0,
+        "current": 0.04094864081608725,
+        "stderr": 0.002508066317287783
+      }
+    ],
+    "static_on": 0.0025444939231437248,
+    "static_off": 0.002052587618351158,
+    "symmetric_flashing": 0.012841642145992585
+  },
+  "portfolio": {
+    "market": {
+      "paths": 2000.0,
+      "horizon_years": 10.0,
+      "mean_asset_log_growth": -0.021867025579863864,
+      "mean_rebalanced_log_growth": 0.37806161385250286,
+      "mean_buy_hold_log_growth": 0.2983434910383387,
+      "stderr_rebalanced_log_growth": 0.020004150229993353
+    },
+    "zero_arithmetic": {
+      "paths": 2000.0,
+      "horizon_years": 10.0,
+      "mean_asset_log_growth": -0.8218670255798648,
+      "mean_rebalanced_log_growth": -0.42193838614749796,
+      "mean_buy_hold_log_growth": -0.5016565089616624,
+      "stderr_rebalanced_log_growth": 0.02000415022999335
+    },
+    "round_trip": {
+      "asset_total_returns": [
+        0.0,
+        0.0
+      ],
+      "rebalanced_total_return": 0.5625,
+      "rebalanced_log_growth_per_period": 0.22314355131420976
+    },
+    "theory": {
+      "excess_growth": 0.04000000000000001,
+      "expected_zero_log": 0.04000000000000001,
+      "expected_zero_arithmetic": -0.04000000000000001
+    },
+    "cost_scan": {
+      "intervals": [
+        1,
+        5,
+        21,
+        63,
+        252
+      ],
+      "cost_rates": [
+        0.0,
+        0.0005,
+        0.001,
+        0.0025,
+        0.005
+      ],
+      "annualized_growth": [
+        [
+          0.04503082951901021,
+          0.044134681171507914,
+          0.04323852782228571,
+          0.04055003776358889,
+          0.03606912095806394
+        ],
+        [
+          0.045519591532345326,
+          0.04511763418338838,
+          0.04471567178866488,
+          0.04350975432828347,
+          0.041499790963937924
+        ],
+        [
+          0.04539335209876793,
+          0.04519971867186903,
+          0.04500608029912776,
+          0.044425135502627756,
+          0.0434567952282065
+        ],
+        [
+          0.04428839107112601,
+          0.044181710901675386,
+          0.04407502612934645,
+          0.043754944190028136,
+          0.04322138218634234
+        ],
+        [
+          0.04122016202911837,
+          0.041173627297087456,
+          0.0411270889450617,
+          0.040987452162150724,
+          0.04075465172663753
+        ]
+      ]
+    }
+  }
+}
