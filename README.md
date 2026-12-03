@@ -62,7 +62,7 @@ The bar redraws in place on a terminal and prints quarterly lines when the outpu
 
 ## Local UI
 
-The repo ships a browser laboratory for all three experiments. The page is one scrolling screen with six sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
+The repo ships a browser laboratory for all four experiments. The page is one scrolling screen with six sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
 
 ```bash
 .venv/bin/python -m maxwell_ec ui
