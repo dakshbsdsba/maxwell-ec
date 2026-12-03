@@ -10,6 +10,7 @@ const DemonLab = (() => {
     demon: 1,
     seed: 1,
     fetching: false,
+    pending: false,
   };
 
   let els = {};
@@ -55,7 +56,10 @@ const DemonLab = (() => {
   }
 
   async function load() {
-    if (state.fetching) return;
+    if (state.fetching) {
+      state.pending = true;
+      return;
+    }
     state.fetching = true;
     const p = params();
     els.badge.textContent = "computing";
@@ -76,6 +80,10 @@ const DemonLab = (() => {
       els.state.textContent = `Python error: ${error.message}`;
     } finally {
       state.fetching = false;
+      if (state.pending) {
+        state.pending = false;
+        load();
+      }
     }
   }
 

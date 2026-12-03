@@ -43,6 +43,23 @@ TRADING_DAYS = 252.0
 """Convention used to annualize every portfolio quantity."""
 
 
+def _clamp_correlation(value: float, count: int) -> float:
+    """Clamp a correlation to a positive-definite equicorrelation matrix.
+
+    The lower bound ``-1 / count`` is singular for a Cholesky factorization,
+    so the clamp stops just inside it.
+
+    Args:
+        value: Requested correlation.
+        count: Number of risky assets.
+
+    Returns:
+        A correlation that keeps the matrix positive definite.
+    """
+    lower = -1.0 / count
+    return min(1.0, max(lower + 1e-4, float(value)))
+
+
 def market_config(
     sigma: float,
     steps: int,
@@ -72,8 +89,7 @@ def market_config(
         A validated :class:`MarketConfig`.
     """
     count = max(1, int(n_assets))
-    lower = -1.0 / count
-    correlation = min(1.0, max(lower, float(correlation)))
+    correlation = _clamp_correlation(correlation, count)
     risky = float(weight) / count
     volatilities = tuple([float(sigma)] * count + [0.0])
     weights = tuple([risky] * count + [1.0 - float(weight)])
@@ -143,8 +159,7 @@ def binomial_config(
     """
     count = max(1, int(n_assets))
     total = count + 1
-    lower = -1.0 / count
-    correlation = min(1.0, max(lower, float(correlation)))
+    correlation = _clamp_correlation(correlation, count)
     weights = tuple([float(weight) / count] * count + [1.0 - float(weight)])
     ups = tuple([float(up)] * count + [0.0])
     downs = tuple([float(down)] * count + [0.0])
@@ -211,7 +226,7 @@ def _binomial_payload(
             "sigma": None,
             "steps": int(steps),
             "assets": int(n_assets),
-            "correlation": float(correlation),
+            "correlation": float(config.correlation),
             "weight": float(weight),
             "every": int(every),
             "fee": float(fee),
@@ -321,7 +336,7 @@ def portfolio_payload(
             "sigma": float(sigma),
             "steps": int(steps),
             "assets": int(n_assets),
-            "correlation": float(correlation),
+            "correlation": float(config.correlation),
             "weight": float(weight),
             "every": int(every),
             "fee": float(fee),
@@ -365,7 +380,7 @@ def _mc_market(request, base, up, down, probability) -> dict:
         "sigma": request["sigma"] if request["model"] == "gbm" else None,
         "steps": int(request["steps"]),
         "assets": int(request["n_assets"]),
-        "correlation": float(request["correlation"]),
+        "correlation": float(base.correlation),
         "weight": float(request["weight"]),
         "every": int(request["every"]),
         "fee": float(request["fee"]),

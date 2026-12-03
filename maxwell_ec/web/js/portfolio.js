@@ -10,6 +10,7 @@ const PortfolioLab = (() => {
     model: "gbm",
     hover: null,
     busy: false,
+    pending: null,
   };
 
   let els = {};
@@ -116,7 +117,21 @@ const PortfolioLab = (() => {
     return `every ${every} days`;
   }
 
+  function updateCorrelationRange() {
+    const assets = UI.clamp(
+      Math.round(Number(els.assets.value) || 2),
+      1,
+      8
+    );
+    const lower = Math.max(-50, Math.ceil(-100 / assets / 5) * 5);
+    els.correlation.min = String(lower);
+    if (Number(els.correlation.value) < lower) {
+      els.correlation.value = String(lower);
+    }
+  }
+
   function syncLabels() {
+    updateCorrelationRange();
     const params = read();
     els.sigmaValue.textContent = `${Math.round(params.sigma * 100)}%`;
     els.upValue.textContent = `+${(params.up * 100).toFixed(2)}%`;
@@ -140,8 +155,12 @@ const PortfolioLab = (() => {
   }
 
   async function refresh() {
-    if (state.busy) return;
+    if (state.busy) {
+      state.pending = "single";
+      return;
+    }
     state.busy = true;
+    state.pending = null;
     syncLabels();
     const params = read();
     els.status.textContent = "Running in Python…";
@@ -158,12 +177,20 @@ const PortfolioLab = (() => {
       els.status.textContent = `Error: ${error.message}`;
     } finally {
       state.busy = false;
+      const next = state.pending;
+      state.pending = null;
+      if (next === "single") refresh();
+      else if (next === "mc") refreshMonteCarlo();
     }
   }
 
   async function refreshMonteCarlo() {
-    if (state.busy) return;
+    if (state.busy) {
+      state.pending = "mc";
+      return;
+    }
     state.busy = true;
+    state.pending = null;
     syncLabels();
     const params = read();
     els.status.textContent = "Running 200 paths in Python…";
@@ -179,6 +206,10 @@ const PortfolioLab = (() => {
       els.status.textContent = `Error: ${error.message}`;
     } finally {
       state.busy = false;
+      const next = state.pending;
+      state.pending = null;
+      if (next === "single") refresh();
+      else if (next === "mc") refreshMonteCarlo();
     }
   }
 

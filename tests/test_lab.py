@@ -27,7 +27,28 @@ def test_market_weights_sum_to_one_with_cash():
 
 def test_correlation_is_clamped_to_the_feasible_range():
     config = market_config(0.4, 21, 8, -0.5, 0.5, "zero_log", 1)
-    assert math.isclose(config.correlation, -0.125)
+    assert math.isclose(config.correlation, -0.125, abs_tol=1e-3)
+
+
+def test_payload_echoes_the_clamped_correlation():
+    payload = portfolio_payload(0.4, 21, 8, -0.5, 0.5, 5, 0.0, "zero_log", 1000.0)
+    assert math.isclose(payload["market"]["correlation"], -0.125, abs_tol=1e-3)
+    payload = portfolio_payload(
+        0.4,
+        21,
+        8,
+        -0.5,
+        0.5,
+        5,
+        0.0,
+        "zero_log",
+        1000.0,
+        model="binomial",
+        up=1.0,
+        down=0.5,
+        probability=0.5,
+    )
+    assert math.isclose(payload["market"]["correlation"], -0.125, abs_tol=1e-3)
 
 
 def test_all_cash_portfolio_is_flat():
