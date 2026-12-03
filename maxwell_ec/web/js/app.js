@@ -24,6 +24,7 @@ function setupSectionNav() {
 
 document.addEventListener("DOMContentLoaded", () => {
   PortfolioLab.init();
+  DemonLab.init();
   SzilardLab.init();
   RatchetLab.init();
   ResultsPanel.init();

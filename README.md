@@ -62,7 +62,7 @@ The bar redraws in place on a terminal and prints quarterly lines when the outpu
 
 ## Local UI
 
-The repo ships a browser laboratory for all three experiments. The page is one scrolling screen with five sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
+The repo ships a browser laboratory for all three experiments. The page is one scrolling screen with six sections, and every number on it is computed in Python by the same modules the command line uses. There is no build step, no framework, and no CDN.
 
 ```bash
 .venv/bin/python -m maxwell_ec ui
@@ -70,9 +70,10 @@ The repo ships a browser laboratory for all three experiments. The page is one s
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only by default. Use `--host` and `--port` to change that.
 
-The five sections:
+The six sections:
 
-- **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 10000 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws up to 200 paths and a 10th to 90th percentile band, with fewer paths on long horizons so the request stays responsive. The metric cards and the harvested edge panel follow the same payload.
+- **Portfolio lab.** A volatility slider from 5% to 150% annualized, a horizon slider from 21 to 10000 trading days, one to eight assets, a correlation slider, the risky allocation, the rebalancing frequency, and a fee. A move-model toggle switches between the volatility-driven lognormal step and explicit up and down moves, with sliders for both. The Classic +100 / −50 preset loads the textbook case in one click. The drift toggle chooses zero log drift or zero arithmetic drift. The chart compares the rebalanced basket, the same basket left alone, and cash, with a hover inspector. Monte Carlo draws up to 200 paths and a 10th to 90th percentile band, with fewer paths on long horizons so the request stays responsive.
+- **Maxwell's demon.** A two-chamber gas with a velocity-selective door. The demon opens for fast particles moving right and slow particles moving left, and closes otherwise. The panel shows both temperatures, the gap, the fraction of fast particles on the right, the door decisions, and the Landauer cost of the memory. Turn the demon off and the gas returns to equilibrium.
 - **Szilard engine.** A live cycle animation. The measurement error slider changes how often the demon is wrong, the temperature slider rescales every energy, and the speed slider changes the pace. The ledger accumulates gross work and erasure cost, and the expected values show the mutual information, the optimal expansion fraction, and the net work per cycle.
 - **Flashing ratchet.** Recorded trajectories for the asymmetric potential and the symmetric control, played back side by side. Sliders for asymmetry, barrier, period, duty cycle, temperature, and speed. The readout shows both currents and their ratio.
 - **The mathematics.** The six results the project rests on, with live values from the current sliders: the ideal cycle, the noisy demon, Jarzynski's equality, the rebalancing premium, the zero-arithmetic caveat, and the cost model.
@@ -98,7 +99,7 @@ The API is small and read only:
 .venv/bin/python -m flake8 .
 ```
 
-The suite has 75 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, the payload builders, and the HTTP API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
+The suite has 87 tests and covers the analytic identities, the simulation convergence, the ratchet controls, the market invariants, the cost model, the progress bar, the demon gas, the binomial market, the payload builders, and the HTTP API. The code is PEP8 clean under `black` and `flake8` with no per-file ignores.
 
 ## Repository layout
 
@@ -110,7 +111,9 @@ maxwell_ec/
   szilard.py         analytic Szilard and Landauer bookkeeping
   szilard_sim.py     Langevin piston simulation
   ratchet.py         flashing Brownian ratchet
+  demon.py           many-particle Maxwell demon gas
   portfolio.py       synthetic markets and rebalancing
+  binomial.py        explicit up and down moves
   analytics.py       variance, excess growth, and transaction costs
   experiments.py     experiment orchestration
   progress.py        terminal progress bars and ETAs
@@ -119,6 +122,7 @@ maxwell_ec/
   web/               page shell, styles, and one script per section
     js/util.js
     js/portfolio.js
+    js/demon.js
     js/szilard.js
     js/ratchet.js
     js/math.js
@@ -134,6 +138,8 @@ tests/
   test_szilard.py
   test_szilard_sim.py
   test_ratchet.py
+  test_demon.py
+  test_binomial.py
   test_portfolio.py
   test_analytics.py
   test_progress.py

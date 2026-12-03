@@ -7,6 +7,7 @@ const PortfolioLab = (() => {
     mode: "single",
     scale: "log",
     regime: "zero_log",
+    model: "gbm",
     hover: null,
     busy: false,
   };
@@ -15,15 +16,19 @@ const PortfolioLab = (() => {
   const charts = {};
 
   const PRESETS = {
-    classic: { sigma: 40, steps: 504, assets: 2, correlation: 0, weight: 50, every: 21, fee: 0, regime: "zero_log" },
-    crypto: { sigma: 90, steps: 504, assets: 3, correlation: 60, weight: 50, every: 5, fee: 0.1, regime: "zero_log" },
-    leveraged: { sigma: 20, steps: 504, assets: 2, correlation: 80, weight: 100, every: 21, fee: 0.05, regime: "zero_log" },
-    single: { sigma: 40, steps: 252, assets: 1, correlation: 0, weight: 100, every: 0, fee: 0, regime: "zero_log" },
+    classic: { model: "gbm", sigma: 40, steps: 504, assets: 2, correlation: 0, weight: 50, every: 21, fee: 0, regime: "zero_log" },
+    moves: { model: "binomial", sigma: 40, steps: 100, assets: 1, correlation: 0, weight: 50, every: 1, fee: 0, regime: "zero_log", up: 10000, down: 5000, prob: 50 },
+    crypto: { model: "gbm", sigma: 90, steps: 504, assets: 3, correlation: 60, weight: 50, every: 5, fee: 0.1, regime: "zero_log" },
+    leveraged: { model: "gbm", sigma: 20, steps: 504, assets: 2, correlation: 80, weight: 100, every: 21, fee: 0.05, regime: "zero_log" },
+    single: { model: "gbm", sigma: 40, steps: 252, assets: 1, correlation: 0, weight: 100, every: 0, fee: 0, regime: "zero_log" },
   };
 
   function cache() {
     els = {
       sigma: UI.$("#sigma"),
+      up: UI.$("#up"),
+      down: UI.$("#down"),
+      prob: UI.$("#prob"),
       steps: UI.$("#steps"),
       assets: UI.$("#assets"),
       capital: UI.$("#capital"),
@@ -32,6 +37,9 @@ const PortfolioLab = (() => {
       frequency: UI.$("#frequency"),
       fee: UI.$("#fee"),
       sigmaValue: UI.$("#sigma-value"),
+      upValue: UI.$("#up-value"),
+      downValue: UI.$("#down-value"),
+      probValue: UI.$("#prob-value"),
       stepsValue: UI.$("#steps-value"),
       corrValue: UI.$("#corr-value"),
       weightValue: UI.$("#weight-value"),
@@ -73,6 +81,10 @@ const PortfolioLab = (() => {
       every: Number(els.frequency.value),
       fee: Number(els.fee.value) / 100,
       regime: state.regime,
+      model: state.model,
+      up: Number(els.up.value) / 10000,
+      down: Number(els.down.value) / 10000,
+      probability: Number(els.prob.value) / 100,
     };
   }
 
@@ -87,6 +99,10 @@ const PortfolioLab = (() => {
     search.set("every", params.every);
     search.set("fee", params.fee);
     search.set("regime", params.regime);
+    search.set("model", params.model);
+    search.set("up", params.up);
+    search.set("down", params.down);
+    search.set("probability", params.probability);
     return search.toString();
   }
 
@@ -103,13 +119,24 @@ const PortfolioLab = (() => {
   function syncLabels() {
     const params = read();
     els.sigmaValue.textContent = `${Math.round(params.sigma * 100)}%`;
-    els.stepsValue.textContent = `${params.steps} days`;
+    els.upValue.textContent = `+${(params.up * 100).toFixed(2)}%`;
+    els.downValue.textContent = `−${(params.down * 100).toFixed(2)}%`;
+    els.probValue.textContent = `${Math.round(params.probability * 100)}%`;
+    els.stepsValue.textContent =
+      `${params.steps} ${params.model === "binomial" ? "steps" : "days"}`;
     els.corrValue.textContent = params.correlation.toFixed(2);
     els.weightValue.textContent = `${Math.round(params.weight * 100)}%`;
     els.feeValue.textContent = `${(params.fee * 100).toFixed(2)}%`;
-    els.volBadge.textContent = `σ ${Math.round(params.sigma * 100)}% annual`;
+    els.volBadge.textContent =
+      params.model === "binomial"
+        ? `+${Math.round(params.up * 100)}% / −${Math.round(params.down * 100)}%`
+        : `σ ${Math.round(params.sigma * 100)}% annual`;
     els.regimeNote.textContent =
-      params.regime === "zero_log" ? "zero log drift" : "zero arithmetic";
+      params.model === "binomial"
+        ? "explicit moves"
+        : params.regime === "zero_log"
+          ? "zero log drift"
+          : "zero arithmetic";
   }
 
   async function refresh() {
@@ -171,12 +198,27 @@ const PortfolioLab = (() => {
       els.mode.textContent = `Monte Carlo · ${state.mc.paths}`;
       els.chartSub.textContent =
         `Median and 10th to 90th percentile across ${state.mc.paths} paths computed in Python.`;
-    } else if (state.mode === "single" && market.steps > 2000) {
+    } else if (
+      state.mode === "single" &&
+      market.model === "gbm" &&
+      market.steps > 2000
+    ) {
       els.chartSub.textContent =
         "One path over a long horizon. Use Monte Carlo for the median across paths.";
     }
-    els.sigmaHint.textContent =
-      `Daily move ±${(market.up * 100).toFixed(2)}%, up probability ${(market.probability * 100).toFixed(1)}%.`;
+    if (market.model === "gbm") {
+      els.up.value = Math.max(1, Math.round(market.up * 10000));
+      els.down.value = Math.max(1, Math.round(market.down * 10000));
+      els.prob.value = Math.round(market.probability * 100);
+      els.sigmaHint.textContent =
+        `Daily move ±${(market.up * 100).toFixed(2)}%, up probability ${(market.probability * 100).toFixed(1)}%.`;
+    } else {
+      els.sigmaHint.textContent =
+        `Explicit moves: +${(market.up * 100).toFixed(0)}% up, ` +
+        `−${(market.down * 100).toFixed(0)}% down, ` +
+        `${(market.probability * 100).toFixed(0)}% up probability.`;
+    }
+    syncLabels();
     els.chartFootLeft.textContent =
       `${market.assets} ${market.assets === 1 ? "asset" : "assets"} · ` +
       `${Math.round(market.weight * 100)}% risky · ${frequencyLabel(market.every)}`;
@@ -327,6 +369,8 @@ const PortfolioLab = (() => {
 
   function drawHover(ctx, series, xPos, yPos, left, top, plotH, count) {
     const index = UI.clamp(state.hover, 0, count - 1);
+    const active = state.mode === "mc" ? state.mc : state.data;
+    const unit = active.market.model === "binomial" ? "Step" : "Day";
     const x = xPos(index);
     ctx.save();
     ctx.strokeStyle = "rgba(226, 232, 240, 0.28)";
@@ -352,11 +396,11 @@ const PortfolioLab = (() => {
     tip.hidden = false;
     if (state.mode === "mc") {
       tip.innerHTML =
-        `Day ${index}<br><b>${UI.money(series.rebalanced[index])}</b> median<br>` +
+        `${unit} ${index}<br><b>${UI.money(series.rebalanced[index])}</b> median<br>` +
         `P10 ${UI.money(series.p10[index])} · P90 ${UI.money(series.p90[index])}`;
     } else {
       tip.innerHTML =
-        `Day ${index}<br><b>${UI.money(series.rebalanced[index])}</b> rebalanced<br>` +
+        `${unit} ${index}<br><b>${UI.money(series.rebalanced[index])}</b> rebalanced<br>` +
         `<span class="tip-hold">${UI.money(series.hold[index])}</span> hold`;
     }
     const tipWidth = tip.offsetWidth || 140;
@@ -389,11 +433,18 @@ const PortfolioLab = (() => {
     const market = data.market;
     const rebalanced = data.metrics.rebalanced;
     const hold = data.metrics.hold;
-    const tag = frequencyLabel(market.every);
+    const stepMode = market.model === "binomial";
+    const tag =
+      stepMode && market.every === 1
+        ? "every step"
+        : frequencyLabel(market.every);
+    const horizon = stepMode
+      ? `${market.steps} steps`
+      : `${market.steps} days · ${market.years.toFixed(2)} years`;
     const foot =
       state.mode === "mc"
-        ? `${data.paths} paths · ${market.years.toFixed(2)} years`
-        : `${market.steps} days · ${market.years.toFixed(2)} years`;
+        ? `${data.paths} paths · ${stepMode ? `${market.steps} steps` : `${market.years.toFixed(2)} years`}`
+        : horizon;
     els.metrics.innerHTML = "";
     els.metrics.appendChild(
       metricCard(
@@ -402,7 +453,7 @@ const PortfolioLab = (() => {
         UI.money(rebalanced.final),
         UI.pct(rebalanced.total_return),
         [
-          ["Log growth", UI.pct(rebalanced.log_growth)],
+          [stepMode ? "Log / step" : "Log growth", UI.pct(rebalanced.log_growth)],
           ["Max drawdown", UI.pct(-rebalanced.max_drawdown)],
           ["Volatility", `${(rebalanced.volatility * 100).toFixed(1)}%`],
           ["Fees", UI.money(data.metrics.fees || 0)],
@@ -418,7 +469,7 @@ const PortfolioLab = (() => {
         UI.money(hold.final),
         UI.pct(hold.total_return),
         [
-          ["Log growth", UI.pct(hold.log_growth)],
+          [stepMode ? "Log / step" : "Log growth", UI.pct(hold.log_growth)],
           ["Max drawdown", UI.pct(-hold.max_drawdown)],
           ["Volatility", `${(hold.volatility * 100).toFixed(1)}%`],
           ["Rebalances", "0"],
@@ -432,7 +483,9 @@ const PortfolioLab = (() => {
     const odds =
       state.mode === "mc"
         ? ["Loss probability", `${(data.metrics.loss_probability * 100).toFixed(1)}%`]
-        : ["Regime", market.regime === "zero_log" ? "zero log" : "zero arithmetic"];
+        : stepMode
+          ? ["Model", "explicit moves"]
+          : ["Regime", market.regime === "zero_log" ? "zero log" : "zero arithmetic"];
     costs.innerHTML = `
       <div class="metric-card__head">
         <span>Costs &amp; odds</span>
@@ -444,7 +497,7 @@ const PortfolioLab = (() => {
         <div><span>Rebalances</span><strong>${data.metrics.rebalances ?? "median"}</strong></div>
         <div><span>Fee rate</span><strong>${(market.fee * 100).toFixed(2)}%</strong></div>
         <div><span>${odds[0]}</span><strong>${odds[1]}</strong></div>
-        <div><span>Horizon</span><strong>${market.years.toFixed(2)} yr</strong></div>
+        <div><span>Horizon</span><strong>${stepMode ? `${market.steps} steps` : `${market.years.toFixed(2)} yr`}</strong></div>
       </div>
       <div class="metric-card__foot">${foot}</div>
     `;
@@ -489,6 +542,14 @@ const PortfolioLab = (() => {
     refresh();
   }
 
+  function setModel(model) {
+    state.model = model;
+    UI.$$("#model .segmented__btn").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.model === model);
+    });
+    syncLabels();
+  }
+
   function applyPreset(name) {
     const preset = PRESETS[name];
     if (!preset) return;
@@ -499,6 +560,13 @@ const PortfolioLab = (() => {
     els.weight.value = preset.weight;
     els.frequency.value = String(preset.every);
     els.fee.value = preset.fee;
+    state.model = preset.model || "gbm";
+    UI.$$("#model .segmented__btn").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.model === state.model);
+    });
+    if (preset.up !== undefined) els.up.value = preset.up;
+    if (preset.down !== undefined) els.down.value = preset.down;
+    if (preset.prob !== undefined) els.prob.value = preset.prob;
     state.regime = preset.regime;
     UI.$$("#regime .segmented__btn").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.regime === preset.regime);
@@ -530,7 +598,7 @@ const PortfolioLab = (() => {
   }
 
   function bind() {
-    [els.sigma, els.steps, els.correlation, els.weight, els.fee, els.assets, els.capital].forEach(
+    [els.steps, els.correlation, els.weight, els.fee, els.assets, els.capital].forEach(
       (input) => {
         input.addEventListener("input", () => {
           syncLabels();
@@ -538,6 +606,18 @@ const PortfolioLab = (() => {
         });
       }
     );
+    els.sigma.addEventListener("input", () => {
+      if (state.model !== "gbm") setModel("gbm");
+      syncLabels();
+      schedule();
+    });
+    [els.up, els.down, els.prob].forEach((input) => {
+      input.addEventListener("input", () => {
+        if (state.model !== "binomial") setModel("binomial");
+        syncLabels();
+        schedule();
+      });
+    });
     els.frequency.addEventListener("change", refresh);
     els.run.addEventListener("click", refresh);
     els.monteCarlo.addEventListener("click", refreshMonteCarlo);
@@ -546,6 +626,12 @@ const PortfolioLab = (() => {
     els.linear.addEventListener("click", () => setScale("linear"));
     UI.$$("#regime .segmented__btn").forEach((button) => {
       button.addEventListener("click", () => setRegime(button.dataset.regime));
+    });
+    UI.$$("#model .segmented__btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        setModel(button.dataset.model);
+        refresh();
+      });
     });
     UI.$$(".preset").forEach((button) => {
       button.addEventListener("click", () => applyPreset(button.dataset.preset));

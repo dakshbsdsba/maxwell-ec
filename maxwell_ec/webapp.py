@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .lab import (
+    demon_payload,
     portfolio_monte_carlo,
     portfolio_payload,
     ratchet_payload,
@@ -84,6 +85,10 @@ def _portfolio_args(query: dict[str, str]) -> dict:
         "fee": _number(query, "fee", 0.0, 0.0, 0.1),
         "regime": _choice(query, "regime", "zero_log", {"zero_log", "zero_arithmetic"}),
         "capital": _number(query, "capital", 10000.0, 100.0, 10_000_000.0),
+        "model": _choice(query, "model", "gbm", {"gbm", "binomial"}),
+        "up": _number(query, "up", 1.0, 0.0, 2.0),
+        "down": _number(query, "down", 0.5, 0.0, 0.95),
+        "probability": _number(query, "probability", 0.5, 0.05, 0.95),
     }
 
 
@@ -145,6 +150,17 @@ class Handler(BaseHTTPRequestHandler):
                     n_particles=int(_number(flat, "particles", 90, 20, 300)),
                     n_cycles=int(_number(flat, "cycles", 8, 1, 40)),
                     seed=int(_number(flat, "seed", 5, 0, 1_000_000)),
+                )
+            )
+        elif path == "/api/demon":
+            self._send_json(
+                demon_payload(
+                    door=_number(flat, "door", 0.3, 0.1, 0.5),
+                    threshold=_number(flat, "threshold", 1.0, 0.5, 1.8),
+                    demon=bool(_number(flat, "demon", 1.0, 0.0, 1.0)),
+                    steps=int(_number(flat, "steps", 8000, 1000, 20000)),
+                    n_particles=int(_number(flat, "particles", 140, 40, 300)),
+                    seed=int(_number(flat, "seed", 1, 0, 1_000_000)),
                 )
             )
         elif path == "/api/summary":

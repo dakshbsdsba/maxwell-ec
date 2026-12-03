@@ -21,7 +21,7 @@ constants
             +--> analytics   (variance, excess growth, costs)
 
 information, szilard, entropy_audit, szilard_sim, ratchet,
-portfolio, analytics
+demon, portfolio, analytics, binomial
    |
    +--> progress      (terminal bars and ETAs)
    |
@@ -39,7 +39,7 @@ portfolio, analytics
    +--> cli --> experiments, webapp
 ```
 
-No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `progress` has no local dependencies. `experiments` is the only module that knows about all three experiments and it imports `progress`. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `lab` turns the model outputs into JSON-ready payloads. `webapp` serves those payloads and the static `web/` assets with a standard-library HTTP server. The browser draws the payloads and never runs a model of its own. `cli` parses arguments and calls `experiments` or `webapp`.
+No lower layer imports a higher layer. `information` has no local dependencies except `constants`. `szilard` imports `information`. `entropy_audit` imports `szilard`. `demon` models the sorting gas. `binomial` models explicit up and down moves and imports the correlation helper from `portfolio`. `progress` has no local dependencies. `experiments` is the only module that knows about all three experiments and it imports `progress`. The figure modules read result objects and write PNG files. `figure_style` holds the shared colors and the save helper. `lab` turns the model outputs into JSON-ready payloads. `webapp` serves those payloads and the static `web/` assets with a standard-library HTTP server. The browser draws the payloads and never runs a model of its own. `cli` parses arguments and calls `experiments` or `webapp`.
 
 ## 2. `constants.py`
 
@@ -422,6 +422,7 @@ dictionaries. It contains no physics and no finance of its own.
 | `portfolio_monte_carlo` | the portfolio controls and a path count | Percentile bands, terminal values, median metrics |
 | `szilard_payload` | error rate, `kT`, cycles, seed | Per-cycle records and analytic summary |
 | `ratchet_payload` | asymmetry, barrier, period, duty, `kT`, particles, cycles, seed | Recorded frames, currents from a longer run, potential samples |
+| `demon_payload` | door, threshold, demon, steps, particles, seed | Recorded positions, temperatures, decisions, erasure cost |
 
 The cash asset is the important trick. A partial risky allocation is
 represented as a market with `n + 1` assets, where the last asset has zero
@@ -466,6 +467,7 @@ A `ThreadingHTTPServer` with a read-only JSON API and static files.
 | `/api/portfolio/mc` | Percentile bands from `portfolio_monte_carlo` |
 | `/api/szilard` | A cycle batch from `szilard_payload` |
 | `/api/ratchet` | A recorded trajectory from `ratchet_payload` |
+| `/api/demon` | A recorded gas run from `demon_payload` |
 | `/api/summary` | `results/summary.json` |
 
 Every query parameter has a default, a type, and an inclusive range. A
@@ -518,6 +520,7 @@ script.
 | `web/js/portfolio.js` | Portfolio controls, chart, metrics, edge panel |
 | `web/js/szilard.js` | Cycle animation and ledger |
 | `web/js/ratchet.js` | Trajectory playback and current readout |
+| `web/js/demon.js` | Gas playback, temperature readout, door controls |
 | `web/js/math.js` | Live values in the formula cards |
 | `web/js/results.js` | Summary tables, figures, and commands |
 | `web/js/app.js` | Section navigation and startup |
@@ -554,6 +557,50 @@ Edge cases: `weight = 0` is all cash. `weight = 1` is all risky. `every = 0`
 is buy and hold. A missing figure is removed from the grid. A slow ratchet
 request shows `computing` in the badge.
 
+### 9.5 `binomial.py` and `demon.py`
+
+`binomial.py` is the explicit alternative to the lognormal market. Each
+asset moves by `up` or `down` with probability `probability`, and a
+Gaussian copula imposes the common correlation. The marginal moves stay
+exactly binomial.
+
+Inputs: `n_assets`, `n_steps`, `up`, `down`, `probability`, `correlation`,
+`weights`, `seed`. Output: prices of shape `(n_steps + 1, n_assets)` and,
+from `rebalanced_from_prices`, a value path, total cost, and rebalance
+count.
+
+Invariants:
+
+1. Every price starts at one.
+2. A price is multiplied by `1 + up` or `1 - down`, never anything else.
+3. Weights sum to one.
+4. Costs are charged only on a positive trade notional.
+5. The same seed reproduces the same prices.
+
+Edge cases: `probability = 1` is all up, `probability = 0` is all down.
+`down = 0` is allowed. A zero-weight asset never trades.
+
+`demon.py` is the many-particle gas. Particles move elastically in a
+square box. The wall has a door, and the demon opens it for fast particles
+moving right and slow particles moving left. The simulation records
+positions, speed classes, and the mean kinetic energy on each side.
+
+Inputs: `n_particles`, `n_steps`, `dt`, `door`, `threshold`, `demon`,
+`seed`, `frame_every`. Output: recorded positions, speed classes,
+left and right temperatures, door decisions, and the Landauer cost.
+
+Invariants:
+
+1. Particles stay inside the box.
+2. Reflection at the wall does not move a particle to the other side.
+3. The total kinetic energy is unchanged. The demon sorts, it does not
+   add energy.
+4. Door decisions are counted only when the demon is on.
+5. The erasure cost is `actions * kT ln 2`.
+
+Edge cases: `demon = False` returns the gas to equilibrium. A door of
+zero is not allowed. A threshold at the median splits the gas in half.
+
 ## 10. Tests as specification
 
 | Test file | What it specifies |
@@ -565,6 +612,8 @@ request shows `computing` in the badge.
 | `tests/test_analytics.py` | Variance identities, excess growth nonnegativity, zero-premium cases, turnover, cost drag |
 | `tests/test_progress.py` | Duration formatting, bar length, clamping, progress updates, close behavior |
 | `tests/test_lab.py` | Cash weights, correlation clamping, an all-cash path, path metrics, series length, zero-arithmetic sign, percentile order, Szilard information bound, ratchet wrapping, strict JSON |
+| `tests/test_binomial.py` | Deterministic up and down paths, the closed-form half-weight portfolio, cost drag, marginal moves under correlation, payload labels |
+| `tests/test_demon.py` | A positive temperature gap, equilibrium with the demon off, seed reproducibility, frame shape |
 | `tests/test_webapp.py` | Every page section, static assets, the four API endpoints, the summary file, a 400 on a bad parameter, and a 404 |
 
 Every test is named after the behavior it checks. A failure points to a broken invariant, not to an implementation detail.
@@ -577,7 +626,7 @@ The full experiment runs in about two minutes on the machine used for this repor
 - The ratchet scan: six periods times 100 cycles times up to 1,000 steps, vectorized over 2,000 particles.
 - The portfolio cost scan: 25 cells times 50 seeds times 2,520 steps.
 
-The tests run in about 22 seconds. The slowest test is the piston convergence check. A UI portfolio request takes about 20 milliseconds at the default horizon and 120 milliseconds at 10000 days. A Szilard batch takes about 12 milliseconds, and a ratchet trajectory plus its current run about 230 milliseconds. The Monte Carlo request takes about one second at 504 days and about two seconds at 10000 days with 20 paths.
+The tests run in about 35 seconds. The slowest test is the piston convergence check. A UI portfolio request takes about 20 milliseconds at the default horizon and 120 milliseconds at 10000 days. A Szilard batch takes about 12 milliseconds, a ratchet trajectory plus its current run about 230 milliseconds, and a demon run about 500 milliseconds. The Monte Carlo request takes about one second at 504 days and about two seconds at 10000 days with 20 paths.
 
 ## 12. Alternatives considered and rejected
 

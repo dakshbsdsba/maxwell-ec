@@ -17,6 +17,7 @@
     </a>
     <nav class="sectionnav" aria-label="Sections">
       <a href="#portfolio" class="sectionnav__link is-active">Portfolio</a>
+      <a href="#demon" class="sectionnav__link">Demon</a>
       <a href="#szilard" class="sectionnav__link">Szilard</a>
       <a href="#ratchet" class="sectionnav__link">Ratchet</a>
       <a href="#math" class="sectionnav__link">Math</a>
@@ -46,6 +47,34 @@
 
       <div class="lab">
         <aside class="controls">
+          <div class="control-block control-block--quiet">
+            <div class="control-block__head">
+              <span>Presets</span>
+              <span class="mono">load a story</span>
+            </div>
+            <div class="presets">
+              <button class="preset" data-preset="classic" type="button">
+                <span class="preset__name">Classic 50/50</span>
+                <span class="preset__detail">σ 40% · ρ 0</span>
+              </button>
+              <button class="preset" data-preset="moves" type="button">
+                <span class="preset__name">Classic +100 / −50</span>
+                <span class="preset__detail">1 asset · every step</span>
+              </button>
+              <button class="preset" data-preset="crypto" type="button">
+                <span class="preset__name">Crypto basket</span>
+                <span class="preset__detail">σ 90% · ρ 0.6</span>
+              </button>
+              <button class="preset" data-preset="leveraged" type="button">
+                <span class="preset__name">Leveraged equity</span>
+                <span class="preset__detail">σ 20% · ρ 0.8</span>
+              </button>
+              <button class="preset" data-preset="single" type="button">
+                <span class="preset__name">Single asset</span>
+                <span class="preset__detail">σ 40% · ρ 0</span>
+              </button>
+            </div>
+          </div>
           <div class="control-block">
             <div class="control-block__head">
               <span>Market</span>
@@ -56,6 +85,11 @@
               <button class="segmented__btn" data-regime="zero_arithmetic" type="button">Zero arithmetic</button>
             </div>
 
+            <div class="segmented" id="model" role="group" aria-label="Move model">
+              <button class="segmented__btn is-active" data-model="gbm" type="button">Volatility</button>
+              <button class="segmented__btn" data-model="binomial" type="button">Explicit moves</button>
+            </div>
+
             <div class="slider">
               <div class="slider__head">
                 <span>Volatility <em>annualized</em></span>
@@ -63,6 +97,30 @@
               </div>
               <input id="sigma" type="range" min="5" max="150" step="1" value="40">
               <p class="hint" id="sigma-hint">Daily move ±2.5%, up probability 50%.</p>
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Up move</span>
+                <output id="up-value">+2.55%</output>
+              </div>
+              <input id="up" type="range" min="1" max="20000" step="1" value="255">
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Down move</span>
+                <output id="down-value">−2.49%</output>
+              </div>
+              <input id="down" type="range" min="1" max="9500" step="1" value="249">
+            </div>
+
+            <div class="slider">
+              <div class="slider__head">
+                <span>Win probability</span>
+                <output id="prob-value">50%</output>
+              </div>
+              <input id="prob" type="range" min="5" max="95" step="1" value="50">
             </div>
 
             <div class="slider">
@@ -129,30 +187,6 @@
             <p class="hint">Charged on the dollar notional traded at each rebalance.</p>
           </div>
 
-          <div class="control-block control-block--quiet">
-            <div class="control-block__head">
-              <span>Presets</span>
-              <span class="mono">load a story</span>
-            </div>
-            <div class="presets">
-              <button class="preset" data-preset="classic" type="button">
-                <span class="preset__name">Classic 50/50</span>
-                <span class="preset__detail">σ 40% · ρ 0</span>
-              </button>
-              <button class="preset" data-preset="crypto" type="button">
-                <span class="preset__name">Crypto basket</span>
-                <span class="preset__detail">σ 90% · ρ 0.6</span>
-              </button>
-              <button class="preset" data-preset="leveraged" type="button">
-                <span class="preset__name">Leveraged equity</span>
-                <span class="preset__detail">σ 20% · ρ 0.8</span>
-              </button>
-              <button class="preset" data-preset="single" type="button">
-                <span class="preset__name">Single asset</span>
-                <span class="preset__detail">σ 40% · ρ 0</span>
-              </button>
-            </div>
-          </div>
         </aside>
 
         <div class="stage">
@@ -221,11 +255,105 @@
       </div>
     </section>
 
+    <!-- ============================ DEMON ============================ -->
+    <section class="section" id="demon">
+      <div class="section__head">
+        <div>
+          <span class="eyebrow">02 / Maxwell's demon</span>
+          <h2>Sort the fast from the slow</h2>
+          <p>
+            A box, a wall, a door, and a demon with one rule. Open the door for fast particles
+            moving right and slow particles moving left. Close it otherwise. The right half heats
+            up, the left half cools down, and no energy was added.
+          </p>
+        </div>
+        <div class="section__badge" id="demon-badge">recorded run</div>
+      </div>
+
+      <div class="physics">
+        <section class="card physics__stage">
+          <div class="physics__head">
+            <div>
+              <h3>The box</h3>
+              <p id="demon-state">Demon on. Sorting fast particles to the right.</p>
+            </div>
+            <div class="physics__controls">
+              <button class="btn btn--primary" id="demon-run" type="button">Pause</button>
+              <button class="btn btn--ghost" id="demon-reset" type="button">New run</button>
+            </div>
+          </div>
+          <canvas id="demon-canvas"></canvas>
+          <div class="physics__legend">
+            <span><i class="dot dot--amber"></i>Fast</span>
+            <span><i class="dot dot--blue"></i>Slow</span>
+            <span><i class="dot dot--slate"></i>Wall</span>
+          </div>
+        </section>
+
+        <aside class="physics__side">
+          <section class="card">
+            <div class="card__head"><h3>Controls</h3><span>live</span></div>
+            <div class="segmented" id="demon-mode" role="group" aria-label="Demon state">
+              <button class="segmented__btn is-active" data-demon="1" type="button">Demon on</button>
+              <button class="segmented__btn" data-demon="0" type="button">Demon off</button>
+            </div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Door height</span>
+                <output id="demon-door-value">30%</output>
+              </div>
+              <input id="demon-door" type="range" min="10" max="50" step="1" value="30">
+            </div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Speed threshold</span>
+                <output id="demon-threshold-value">1.00× median</output>
+              </div>
+              <input id="demon-threshold" type="range" min="70" max="150" step="5" value="100">
+            </div>
+            <div class="slider">
+              <div class="slider__head">
+                <span>Playback speed</span>
+                <output id="demon-speed-value">1.0×</output>
+              </div>
+              <input id="demon-speed" type="range" min="25" max="200" step="25" value="100">
+            </div>
+            <p class="hint">
+              The run is recorded in Python by <span class="mono">demon.simulate_demon</span>.
+              Turn the demon off and the temperature gap returns to zero.
+            </p>
+          </section>
+
+          <section class="card">
+            <div class="card__head"><h3>Chambers</h3><span id="demon-time">t 0.0</span></div>
+            <div class="ledger">
+              <div class="ledger__row"><span>Left temperature</span><strong id="demon-left">0.00</strong></div>
+              <div class="ledger__row"><span>Right temperature</span><strong id="demon-right">0.00</strong></div>
+              <div class="ledger__row ledger__row--accent"><span>Gap</span><strong id="demon-gap">0.00</strong></div>
+              <div class="ledger__row"><span>Fast on the right</span><strong id="demon-fast">0%</strong></div>
+            </div>
+          </section>
+
+          <section class="card card--formula">
+            <div class="card__head"><h3>The bill</h3><span>per run</span></div>
+            <div class="math">
+              <div class="math__row"><span>Door decisions</span><strong id="demon-actions">0</strong></div>
+              <div class="math__row math__row--accent"><span>Erasure cost</span><strong id="demon-erasure">0.0 kT</strong></div>
+            </div>
+            <p class="hint">
+              Every decision writes a bit. Erasing it costs kT ln 2. The temperature gap is real,
+              and the memory bill is real too.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </section>
+
     <!-- ============================ SZILARD ============================ -->
     <section class="section" id="szilard">
       <div class="section__head">
         <div>
-          <span class="eyebrow">02 / Szilard engine</span>
+          <span class="eyebrow">03 / Szilard engine</span>
           <h2>One particle, one bit, one chance to cheat the second law</h2>
           <p>
             The demon measures which half of the box holds the particle, slides a partition behind
@@ -321,7 +449,7 @@
     <section class="section" id="ratchet">
       <div class="section__head">
         <div>
-          <span class="eyebrow">03 / Flashing ratchet</span>
+          <span class="eyebrow">04 / Flashing ratchet</span>
           <h2>Turn noise into drift</h2>
           <p>
             A particle sits in a tilted periodic potential. Switch the potential off and on again.
@@ -400,7 +528,7 @@
     <section class="section" id="math">
       <div class="section__head">
         <div>
-          <span class="eyebrow">04 / The three ideas</span>
+          <span class="eyebrow">05 / The three ideas</span>
           <h2>What you actually have to explain</h2>
           <p>
             Three sentences and three formulas. Everything else on this page is a consequence of
@@ -449,8 +577,8 @@
             fully invested, reduce to <span class="mono">γ = w(1 − w)(1 − ρ)σ²</span>.
           </p>
           <div class="formula__live">
-            <span>Harvest = <b id="math-gamma">0.0300</b> / yr</span>
-            <span>After costs = <b id="math-netgamma">0.0300</b> / yr</span>
+            <span>Harvest = <b id="math-gamma">0.0300</b> <span id="math-gamma-unit">/ yr</span></span>
+            <span>After costs = <b id="math-netgamma">0.0300</b> <span id="math-net-unit">/ yr</span></span>
             <span>Rebalances = <b id="math-turnover">0</b></span>
           </div>
         </section>
@@ -477,7 +605,7 @@
     <section class="section" id="results">
       <div class="section__head">
         <div>
-          <span class="eyebrow">05 / Experiment results</span>
+          <span class="eyebrow">06 / Experiment results</span>
           <h2>The Python runs behind the page</h2>
           <p>
             These are the recorded outputs of the command line experiments, read live from
@@ -518,6 +646,7 @@
 
   <script src="/static/js/util.js"></script>
   <script src="/static/js/portfolio.js"></script>
+  <script src="/static/js/demon.js"></script>
   <script src="/static/js/szilard.js"></script>
   <script src="/static/js/ratchet.js"></script>
   <script src="/static/js/math.js"></script>

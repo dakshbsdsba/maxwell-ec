@@ -69,6 +69,39 @@ def test_portfolio_endpoint_returns_a_path():
         thread.join(timeout=2)
 
 
+def test_binomial_endpoint_returns_explicit_moves():
+    server, thread = _start_server()
+    port = server.server_address[1]
+    try:
+        body = _get(
+            port,
+            "/api/portfolio?model=binomial&steps=10&assets=1&weight=0.5"
+            "&every=1&up=1&down=0.5&probability=0.5",
+        )
+        data = json.loads(body)
+        assert data["market"]["model"] == "binomial"
+        assert data["market"]["up"] == 1.0
+        assert len(data["series"]["rebalanced"]) == 11
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_demon_endpoint_returns_frames():
+    server, thread = _start_server()
+    port = server.server_address[1]
+    try:
+        data = json.loads(_get(port, "/api/demon?steps=1000&particles=40&door=0.3"))
+        assert len(data["frames"]) == 25
+        assert len(data["frames"][0]) == 40
+        assert data["config"]["demon"] is True
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_szilard_endpoint_returns_cycles():
     server, thread = _start_server()
     port = server.server_address[1]

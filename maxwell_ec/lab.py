@@ -24,6 +24,12 @@ from .analytics import (
     portfolio_variance,
     simulate_with_costs,
 )
+from .binomial import (
+    BinomialConfig,
+    rebalanced_from_prices,
+    simulate_paths as simulate_binomial_paths,
+)
+from .demon import DemonConfig, simulate_demon
 from .information import (
     expected_partial_work,
     mutual_information_bits,
@@ -110,6 +116,115 @@ def path_metrics(values: np.ndarray, dt: float) -> dict[str, float]:
     }
 
 
+def binomial_config(
+    steps: int,
+    n_assets: int,
+    correlation: float,
+    weight: float,
+    up: float,
+    down: float,
+    probability: float,
+    seed: int,
+) -> BinomialConfig:
+    """Build an explicit binomial market with one cash asset.
+
+    Args:
+        steps: Number of periods.
+        n_assets: Number of risky assets.
+        correlation: Common pairwise correlation.
+        weight: Total risky allocation.
+        up: Up move of every risky asset.
+        down: Down move of every risky asset.
+        probability: Probability of an up move.
+        seed: Seed for the price simulation.
+
+    Returns:
+        A validated :class:`BinomialConfig`.
+    """
+    count = max(1, int(n_assets))
+    total = count + 1
+    lower = -1.0 / count
+    correlation = min(1.0, max(lower, float(correlation)))
+    weights = tuple([float(weight) / count] * count + [1.0 - float(weight)])
+    ups = tuple([float(up)] * count + [0.0])
+    downs = tuple([float(down)] * count + [0.0])
+    return BinomialConfig(
+        n_assets=total,
+        n_steps=int(steps),
+        up=ups,
+        down=downs,
+        probability=float(probability),
+        correlation=correlation,
+        weights=weights,
+        seed=int(seed),
+    )
+
+
+def _binomial_payload(
+    steps: int,
+    n_assets: int,
+    correlation: float,
+    weight: float,
+    every: int,
+    fee: float,
+    capital: float,
+    up: float,
+    down: float,
+    probability: float,
+    seed: int,
+) -> dict:
+    """Run one explicit binomial path with rebalancing costs."""
+    config = binomial_config(
+        steps, n_assets, correlation, weight, up, down, probability, seed
+    )
+    prices = simulate_binomial_paths(config)
+    interval = int(every) if int(every) > 0 else config.n_steps + 1
+    result = rebalanced_from_prices(prices, config.weights, fee, interval)
+    hold = buy_and_hold_portfolio(prices, config.weights)
+    scale = float(capital)
+    risky_weights = config.weights[:-1]
+    variance = probability * (1.0 - probability) * (up + down) ** 2
+    risky_vols = tuple([math.sqrt(variance)] * len(risky_weights))
+    metrics = path_metrics(result.values * scale, 1.0)
+    return {
+        "series": {
+            "rebalanced": [float(value * scale) for value in result.values],
+            "hold": [float(value * scale) for value in hold],
+            "cash": [scale] * (config.n_steps + 1),
+        },
+        "metrics": {
+            "rebalanced": metrics,
+            "hold": path_metrics(hold * scale, 1.0),
+            "fees": float(result.total_cost * scale),
+            "cost_drag": float(result.total_cost / config.n_steps),
+            "rebalances": int(result.rebalances),
+        },
+        "theory": {
+            "portfolio_variance": portfolio_variance(
+                risky_weights, risky_vols, correlation
+            ),
+            "excess_growth": excess_growth(risky_weights, risky_vols, correlation),
+            "expected_log_growth": metrics["log_growth"],
+        },
+        "market": {
+            "model": "binomial",
+            "sigma": None,
+            "steps": int(steps),
+            "assets": int(n_assets),
+            "correlation": float(correlation),
+            "weight": float(weight),
+            "every": int(every),
+            "fee": float(fee),
+            "regime": "explicit",
+            "capital": scale,
+            "up": float(up),
+            "down": float(down),
+            "probability": float(probability),
+            "years": float(steps),
+        },
+    }
+
+
 def portfolio_payload(
     sigma: float,
     steps: int,
@@ -121,28 +236,50 @@ def portfolio_payload(
     regime: str,
     capital: float,
     seed: int = 22,
+    model: str = "gbm",
+    up: float = 1.0,
+    down: float = 0.5,
+    probability: float = 0.5,
 ) -> dict:
     """Run one rebalanced path and return everything the chart needs.
 
-    The rebalanced path comes from :func:`analytics.simulate_with_costs`.
-    The buy-and-hold path comes from :func:`portfolio.buy_and_hold_portfolio`
-    on the same price array, so the two lines differ only by the trading rule.
+    The GBM branch uses :func:`analytics.simulate_with_costs`. The explicit
+    branch uses :func:`binomial.rebalanced_from_prices`. In both cases the
+    buy-and-hold path uses the same price array as the rebalanced path.
 
     Args:
-        sigma: Annualized volatility.
-        steps: Number of trading periods.
+        sigma: Annualized volatility. Used by the GBM branch.
+        steps: Number of periods.
         n_assets: Number of risky assets.
         correlation: Common pairwise correlation.
         weight: Total risky allocation.
         every: Rebalance interval in periods, or zero for never.
         fee: Cost per unit of one-way turnover.
-        regime: Drift convention.
+        regime: Drift convention. Used by the GBM branch.
         capital: Initial portfolio value.
         seed: Seed for the price simulation.
+        model: ``"gbm"`` or ``"binomial"``.
+        up: Up move for the explicit branch.
+        down: Down move for the explicit branch.
+        probability: Up probability for the explicit branch.
 
     Returns:
         A JSON-ready dictionary with series, metrics, and theory values.
     """
+    if model == "binomial":
+        return _binomial_payload(
+            steps,
+            n_assets,
+            correlation,
+            weight,
+            every,
+            fee,
+            capital,
+            up,
+            down,
+            probability,
+            seed,
+        )
     config = market_config(sigma, steps, n_assets, correlation, weight, regime, seed)
     prices = simulate_paths(config)
     interval = int(every) if int(every) > 0 else config.n_steps + 1
@@ -152,9 +289,11 @@ def portfolio_payload(
     dt = config.dt
     risky_weights = config.weights[:-1]
     risky_vols = config.volatilities[:-1]
-    up = math.exp(float(sigma) * math.sqrt(dt)) - 1.0
-    down = 1.0 - math.exp(-float(sigma) * math.sqrt(dt))
-    probability = 0.5 if regime == "zero_log" else down / (up + down)
+    daily_up = math.exp(float(sigma) * math.sqrt(dt)) - 1.0
+    daily_down = 1.0 - math.exp(-float(sigma) * math.sqrt(dt))
+    daily_probability = (
+        0.5 if regime == "zero_log" else daily_down / (daily_up + daily_down)
+    )
     return {
         "series": {
             "rebalanced": [float(value * scale) for value in result.values],
@@ -178,6 +317,7 @@ def portfolio_payload(
             ),
         },
         "market": {
+            "model": "gbm",
             "sigma": float(sigma),
             "steps": int(steps),
             "assets": int(n_assets),
@@ -187,9 +327,9 @@ def portfolio_payload(
             "fee": float(fee),
             "regime": regime,
             "capital": scale,
-            "up": up,
-            "down": down,
-            "probability": probability,
+            "up": daily_up,
+            "down": daily_down,
+            "probability": daily_probability,
             "years": config.n_steps * dt,
         },
     }
@@ -203,7 +343,7 @@ def monte_carlo_paths(steps: int, requested: int) -> int:
     seconds.
 
     Args:
-        steps: Number of trading periods.
+        steps: Number of periods.
         requested: Path count asked for by the caller.
 
     Returns:
@@ -218,6 +358,30 @@ def monte_carlo_paths(steps: int, requested: int) -> int:
     return requested
 
 
+def _mc_market(request, base, up, down, probability) -> dict:
+    """Return the market echo shared by both Monte Carlo branches."""
+    return {
+        "model": request["model"],
+        "sigma": request["sigma"] if request["model"] == "gbm" else None,
+        "steps": int(request["steps"]),
+        "assets": int(request["n_assets"]),
+        "correlation": float(request["correlation"]),
+        "weight": float(request["weight"]),
+        "every": int(request["every"]),
+        "fee": float(request["fee"]),
+        "regime": request["regime"],
+        "capital": float(request["capital"]),
+        "up": up,
+        "down": down,
+        "probability": probability,
+        "years": (
+            float(request["steps"])
+            if request["model"] == "binomial"
+            else base.n_steps * base.dt
+        ),
+    }
+
+
 def portfolio_monte_carlo(
     sigma: float,
     steps: int,
@@ -230,43 +394,93 @@ def portfolio_monte_carlo(
     capital: float,
     paths: int = 200,
     seed: int = 22,
+    model: str = "gbm",
+    up: float = 1.0,
+    down: float = 0.5,
+    probability: float = 0.5,
 ) -> dict:
     """Run many price paths and summarize the cross-section.
 
     Args:
-        sigma: Annualized volatility.
-        steps: Number of trading periods.
+        sigma: Annualized volatility. Used by the GBM branch.
+        steps: Number of periods.
         n_assets: Number of risky assets.
         correlation: Common pairwise correlation.
         weight: Total risky allocation.
         every: Rebalance interval in periods, or zero for never.
         fee: Cost per unit of one-way turnover.
-        regime: Drift convention.
+        regime: Drift convention. Used by the GBM branch.
         capital: Initial portfolio value.
         paths: Number of independent paths. The count is reduced on long
             horizons so a request stays responsive.
         seed: Base seed. Path ``i`` uses ``seed + i``.
+        model: ``"gbm"`` or ``"binomial"``.
+        up: Up move for the explicit branch.
+        down: Down move for the explicit branch.
+        probability: Up probability for the explicit branch.
 
     Returns:
         A JSON-ready dictionary with percentile bands and terminal values.
     """
-    base = market_config(sigma, steps, n_assets, correlation, weight, regime, seed)
-    interval = int(every) if int(every) > 0 else base.n_steps + 1
-    count = monte_carlo_paths(base.n_steps, int(paths))
-    rebalanced = np.empty((count, base.n_steps + 1))
-    hold = np.empty((count, base.n_steps + 1))
-    fees = 0.0
-    for index in range(count):
-        config = replace(base, seed=base.seed + index)
-        prices = simulate_paths(config)
-        result = simulate_with_costs(config, fee, interval)
-        rebalanced[index] = result.values
-        hold[index] = buy_and_hold_portfolio(prices, config.weights)
-        fees += result.total_cost * float(capital)
-    years = base.n_steps * base.dt
-    up = math.exp(float(sigma) * math.sqrt(base.dt)) - 1.0
-    down = 1.0 - math.exp(-float(sigma) * math.sqrt(base.dt))
-    probability = 0.5 if regime == "zero_log" else down / (up + down)
+    request = {
+        "model": model,
+        "sigma": float(sigma),
+        "steps": int(steps),
+        "n_assets": int(n_assets),
+        "correlation": float(correlation),
+        "weight": float(weight),
+        "every": int(every),
+        "fee": float(fee),
+        "regime": regime,
+        "capital": float(capital),
+    }
+    count = monte_carlo_paths(int(steps), int(paths))
+    if model == "binomial":
+        base = binomial_config(
+            steps,
+            n_assets,
+            correlation,
+            weight,
+            up,
+            down,
+            probability,
+            seed,
+        )
+        interval = int(every) if int(every) > 0 else base.n_steps + 1
+        rebalanced = np.empty((count, base.n_steps + 1))
+        hold = np.empty((count, base.n_steps + 1))
+        fees = 0.0
+        for index in range(count):
+            config = replace(base, seed=base.seed + index)
+            prices = simulate_binomial_paths(config)
+            result = rebalanced_from_prices(prices, config.weights, fee, interval)
+            rebalanced[index] = result.values
+            hold[index] = buy_and_hold_portfolio(prices, config.weights)
+            fees += result.total_cost * float(capital)
+        dt = 1.0
+        years = float(steps)
+        market = _mc_market(request, base, up, down, probability)
+    else:
+        base = market_config(sigma, steps, n_assets, correlation, weight, regime, seed)
+        interval = int(every) if int(every) > 0 else base.n_steps + 1
+        rebalanced = np.empty((count, base.n_steps + 1))
+        hold = np.empty((count, base.n_steps + 1))
+        fees = 0.0
+        for index in range(count):
+            config = replace(base, seed=base.seed + index)
+            prices = simulate_paths(config)
+            result = simulate_with_costs(config, fee, interval)
+            rebalanced[index] = result.values
+            hold[index] = buy_and_hold_portfolio(prices, config.weights)
+            fees += result.total_cost * float(capital)
+        dt = base.dt
+        years = base.n_steps * base.dt
+        daily_up = math.exp(float(sigma) * math.sqrt(dt)) - 1.0
+        daily_down = 1.0 - math.exp(-float(sigma) * math.sqrt(dt))
+        daily_probability = (
+            0.5 if regime == "zero_log" else daily_down / (daily_up + daily_down)
+        )
+        market = _mc_market(request, base, daily_up, daily_down, daily_probability)
     rebalanced *= float(capital)
     hold *= float(capital)
     p10, p50, p90 = np.percentile(rebalanced, [10, 50, 90], axis=0)
@@ -283,8 +497,8 @@ def portfolio_monte_carlo(
             "hold": sorted(float(value) for value in hold[:, -1]),
         },
         "metrics": {
-            "rebalanced": path_metrics(np.median(rebalanced, axis=0), base.dt),
-            "hold": path_metrics(np.median(hold, axis=0), base.dt),
+            "rebalanced": path_metrics(np.median(rebalanced, axis=0), dt),
+            "hold": path_metrics(np.median(hold, axis=0), dt),
             "median_final": float(np.median(rebalanced[:, -1])),
             "loss_probability": float(np.mean(rebalanced[:, -1] < capital)),
             "fees": fees / count,
@@ -292,21 +506,7 @@ def portfolio_monte_carlo(
             "rebalances": int(base.n_steps // interval),
         },
         "paths": count,
-        "market": {
-            "sigma": float(sigma),
-            "steps": int(steps),
-            "assets": int(n_assets),
-            "correlation": float(correlation),
-            "weight": float(weight),
-            "every": int(every),
-            "fee": float(fee),
-            "regime": regime,
-            "capital": float(capital),
-            "up": up,
-            "down": down,
-            "probability": probability,
-            "years": years,
-        },
+        "market": market,
     }
 
 
@@ -454,5 +654,67 @@ def ratchet_payload(
             "cycles": int(n_cycles),
             "duration": float(duration),
             "frames": int(frames.size),
+        },
+    }
+
+
+def demon_payload(
+    door: float = 0.3,
+    threshold: float = 1.0,
+    demon: bool = True,
+    steps: int = 8000,
+    n_particles: int = 140,
+    seed: int = 1,
+) -> dict:
+    """Run the sorting demon and return a recorded trajectory.
+
+    Args:
+        door: Door height as a fraction of the box height.
+        threshold: Speed threshold as a multiple of the median speed.
+        demon: Whether the demon is sorting.
+        steps: Number of integration steps.
+        n_particles: Number of particles.
+        seed: Seed for the initial state.
+
+    Returns:
+        A JSON-ready dictionary with frames, temperatures, and metrics.
+    """
+    config = DemonConfig(
+        n_particles=int(n_particles),
+        n_steps=int(steps),
+        door=float(door),
+        threshold=float(threshold),
+        demon=bool(demon),
+        seed=int(seed),
+    )
+    result = simulate_demon(config)
+    frames = [
+        [[round(float(x), 4), round(float(y), 4)] for x, y in frame]
+        for frame in result.positions
+    ]
+    return {
+        "frames": frames,
+        "fast": [bool(value) for value in result.fast],
+        "temperatures": {
+            "left": [float(value) for value in result.left_temperature],
+            "right": [float(value) for value in result.right_temperature],
+        },
+        "metrics": {
+            "left": float(result.left_temperature[-1]),
+            "right": float(result.right_temperature[-1]),
+            "gap": float(result.gap),
+            "fast_fraction_right": float(result.fast_fraction_right),
+            "actions": int(result.actions),
+            "erasure_cost": float(result.erasure_cost),
+            "steps": int(config.n_steps),
+            "duration": float(config.n_steps * config.dt),
+        },
+        "config": {
+            "door": float(door),
+            "threshold": float(threshold),
+            "demon": bool(demon),
+            "particles": int(n_particles),
+            "steps": int(steps),
+            "seed": int(seed),
         },
     }

@@ -5,7 +5,9 @@ const MathPanel = (() => {
 
   function cache() {
     els.gamma = UI.$("#math-gamma");
+    els.gammaUnit = UI.$("#math-gamma-unit");
     els.netGamma = UI.$("#math-netgamma");
+    els.netUnit = UI.$("#math-net-unit");
     els.rebalances = UI.$("#math-turnover");
     els.drag = UI.$("#math-drag");
     els.error = UI.$("#math-e");
@@ -21,10 +23,17 @@ const MathPanel = (() => {
     if (!els.gamma) cache();
     const theory = data.theory;
     const drag = data.metrics.cost_drag || 0;
-    setText(els.gamma, `${theory.excess_growth.toFixed(4)} / yr`);
-    setText(els.netGamma, `${(theory.expected_log_growth - drag).toFixed(4)} / yr`);
+    const stepMode = data.market.model === "binomial";
+    const unit = stepMode ? "/ step" : "/ yr";
+    setText(els.gamma, theory.excess_growth.toFixed(4));
+    setText(els.gammaUnit, unit);
+    setText(els.netGamma, `${(theory.expected_log_growth - drag).toFixed(4)}`);
+    setText(els.netUnit, unit);
     setText(els.rebalances, String(data.metrics.rebalances ?? 0));
-    setText(els.drag, `${(drag * 100).toFixed(3)}%`);
+    setText(
+      els.drag,
+      stepMode ? `${(drag * 100).toFixed(3)}% / step` : `${(drag * 100).toFixed(3)}%`
+    );
   }
 
   function setSzilard(summary) {
