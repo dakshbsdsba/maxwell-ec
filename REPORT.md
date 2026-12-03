@@ -41,11 +41,15 @@ The first term is what the assets do. The second is what rebalancing does. For t
 
 Over ten years and 2,000 paths, the assets average $-0.0219$ in log growth. Buy and hold averages $0.2983$. The rebalanced portfolio averages $0.3781 \pm 0.0200$. Theory says 0.40 over ten years, so the simulation is about one standard error low. Some of the buy-and-hold gain is convexity. The exact round trip isolates the rebalancing effect more cleanly.
 
+![Zero log drift: the assets stay near one, the rebalanced portfolio compounds](results/fig_volatility_paths.png)
+
 ![The exact two-period round trip](results/fig_round_trip.png)
 
 ## The honest caveat
 
 The clean demonstration is zero log drift. Each asset is a martingale in log price, every asset ends flat on average, and the rebalanced portfolio still compounds. If the assets have zero arithmetic drift, each asset's expected log return is negative. The same simulation gives $-0.8219$ for the assets, $-0.5017$ for buy and hold, and $-0.4219$ for rebalanced. Rebalancing reduces the loss. It does not create a gain. Anyone who claims otherwise has chosen the wrong definition of average return.
+
+![Zero log drift against zero arithmetic drift](results/fig_drift_comparison.png)
 
 ## Costs
 
